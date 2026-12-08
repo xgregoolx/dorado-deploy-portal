@@ -202,6 +202,7 @@ def apply(project, doc):
     _write_pools(project, doc.get("ip_allocations") or {})
     project._write(data)
     project._sync_bays(data)
+    project.sync_gateways(data)
     return archive_id, missing
 
 
@@ -215,4 +216,5 @@ def reset(project, topology=None, network=None):
     data = project._normalize({**bays_from_topology(topology), "network": network})
     project._write(data)
     project._sync_bays(data)
+    project.sync_gateways(data)
     return archive_id

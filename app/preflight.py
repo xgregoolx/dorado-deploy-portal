@@ -78,6 +78,13 @@ def _check_networks(checks, data, bays, pools_summary):
             if b is None:
                 _check(checks, f"net.{role}.invalid", "error", f"Plage {role} invalide", net["range"], "networks")
             else:
+                # La passerelle n'est jamais attribuée : elle ne compte pas si elle est dans la plage.
+                try:
+                    gw = ipaddress.ip_address((net.get("gateway") or "").strip())
+                    if b[0] <= gw <= b[1]:
+                        b = (b[0], b[1], b[2] - 1)
+                except ValueError:
+                    pass
                 bounds[role] = b
 
     mgmt = nets.get("management", {})
@@ -169,6 +176,18 @@ def _check_bays(checks, data, bays, license_dir):
                    f"{' et '.join(labels)} ont la licence de l'ESN {esn}.", "licenses")
 
 
+def _check_gateways(checks, data, pools):
+    """Passerelle déjà attribuée à un équipement (allocation antérieure au
+    filtrage des passerelles) : à libérer avant de déployer."""
+    for role, net in data["common"]["networks"].items():
+        gw = (net.get("gateway") or "").strip()
+        holder = pools.owner_of(gw) if gw else None
+        if holder:
+            _check(checks, f"net.{role}.gw_allocated", "error", f"Passerelle {role} attribuée à un équipement",
+                   f"{gw} est attribuée à {holder} (allocation antérieure) : vérifier que l'équipement ne la porte pas, "
+                   "puis retirer cette entrée de backups/ip_allocations.json.", "networks")
+
+
 def _check_switch_ips(checks, data, pools):
     """IP de management saisies pour les switchs : dans la plage, pas prises par autre chose."""
     np = data["network_params"]
@@ -176,7 +195,11 @@ def _check_switch_ips(checks, data, pools):
     fixed = [(sw, np.get(f"{sw}_ip")) for sw in ("sw1", "sw2") if np.get(f"{sw}_ip")]
     for sw, ip in fixed:
         holder = pools.owner_of(ip)
-        if addresses and ip not in addresses:
+        gateway = (data["common"]["networks"]["management"].get("gateway") or "").strip()
+        if ip == gateway:
+            _check(checks, f"switch.{sw}.ip", "error", f"IP de {sw.upper()} = passerelle de management",
+                   f"{ip} est la passerelle du réseau de management.", "switches")
+        elif addresses and ip not in addresses:
             _check(checks, f"switch.{sw}.ip", "error", f"IP de {sw.upper()} hors plage de management",
                    f"{ip} n'est pas dans {data['common']['networks']['management'].get('range')}.", "switches")
         elif holder not in (None, f"{sw}:MEth0/0/0"):
@@ -322,6 +345,7 @@ def run(project, license_dir, switches_count=0):
     if data.get("network") == "huawei":
         _check_switches(checks, data)
         _check_switch_ips(checks, data, IPPoolRegistry(project.pool_file))
+    _check_gateways(checks, data, IPPoolRegistry(project.pool_file))
 
     _check_station(checks, bays)
 

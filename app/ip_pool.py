@@ -88,8 +88,27 @@ class IPPoolRegistry:
         netmask = None
         if "-" not in cidr_or_range:
             netmask = str(ipaddress.ip_network(cidr_or_range, strict=False).netmask)
+        gateway = (self._data["pools"].get(role) or {}).get("gateway")
         self._data["pools"][role] = {"range": cidr_or_range, "netmask": netmask, "addresses": addresses}
+        if gateway:
+            self._data["pools"][role]["gateway"] = gateway
         self._save()
+
+    def set_gateway(self, role, gateway):
+        """Passerelle du réseau `role` : jamais attribuée (elle est souvent
+        dans la plage quand celle-ci est déclarée en CIDR)."""
+        pool = self._data["pools"].get(role)
+        if pool is None or (pool.get("gateway") or None) == (gateway or None):
+            return
+        if gateway:
+            pool["gateway"] = gateway
+        else:
+            pool.pop("gateway", None)
+        self._save()
+
+    def _free_candidates(self, pool):
+        gateway = pool.get("gateway")
+        return [ip for ip in pool["addresses"] if ip != gateway]
 
     def allocated_ips(self):
         """Toutes les IP actuellement allouées, tous rôles confondus (une
@@ -106,7 +125,7 @@ class IPPoolRegistry:
         if pool is None:
             raise IPPoolError(f"Pool '{role}' non défini - appeler define_pool() d'abord")
         used = self.allocated_ips()
-        for ip in pool["addresses"]:
+        for ip in self._free_candidates(pool):
             if ip not in used:
                 self._data["allocations"].append(
                     {
@@ -148,9 +167,10 @@ class IPPoolRegistry:
             self._save()
 
     def addresses(self, role):
-        """Adresses du pool `role` (liste vide si le pool n'existe pas)."""
+        """Adresses attribuables du pool `role`, passerelle exclue (liste vide
+        si le pool n'existe pas)."""
         pool = self._data["pools"].get(role)
-        return list(pool["addresses"]) if pool else []
+        return self._free_candidates(pool) if pool else []
 
     def owner_of(self, ip):
         """Propriétaire de l'allocation de `ip`, None si l'IP est libre."""
@@ -169,8 +189,8 @@ class IPPoolRegistry:
             role: {
                 "range": pool["range"],
                 "netmask": pool.get("netmask"),
-                "total": len(pool["addresses"]),
-                "allocated": sum(1 for a in pool["addresses"] if a in used),
+                "total": len(self._free_candidates(pool)),
+                "allocated": sum(1 for a in self._free_candidates(pool) if a in used),
             }
             for role, pool in self._data["pools"].items()
         }

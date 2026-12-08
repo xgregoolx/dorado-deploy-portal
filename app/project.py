@@ -487,6 +487,13 @@ class Project:
                 raise ProjectError(f"Plage {role} : {e}")
             except ValueError as e:
                 raise ProjectError(f"Plage {role} invalide : {e}")
+        self.sync_gateways(data, pools)
+
+    def sync_gateways(self, data, pools=None):
+        """Passerelles déclarées -> pools : la passerelle n'est jamais attribuée."""
+        pools = pools or IPPoolRegistry(self.pool_file)
+        for role, net in data["common"]["networks"].items():
+            pools.set_gateway(role, (net.get("gateway") or "").strip() or None)
 
     def _sync_bays(self, data):
         registry = BayRegistry(self.bays_file)
