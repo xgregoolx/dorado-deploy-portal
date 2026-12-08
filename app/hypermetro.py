@@ -47,6 +47,21 @@ QS_ONLINE = "27"
 LINK_UP = "10"
 
 
+
+def _expected_links(local, remote):
+    """Liens attendus du maillage : chaque LIF locale vers chaque LIF distante
+    de son sous-réseau. Réplication sur deux sous-réseaux (FT1/FT2) : les
+    paires croisées ne montent pas sans routage, elles ne sont pas attendues.
+    Aucune paire dans un même sous-réseau (tout routé) : maillage complet."""
+    same = 0
+    for l in local:
+        try:
+            net = ipaddress.ip_network(f"{l['IPV4ADDR']}/{l['IPV4MASK']}", strict=False)
+        except (KeyError, ValueError):
+            continue
+        same += sum(1 for r in remote if r.get("IPV4ADDR") and ipaddress.ip_address(r["IPV4ADDR"]) in net)
+    return same or len(local) * len(remote)
+
 class StepError(Exception):
     pass
 
@@ -268,7 +283,7 @@ class HyperMetroJob:
             # En FC, chaque chemin zoné entre les deux baies devient un lien :
             # pas de groupe de ports de réplication à associer.
             return True, f"{rd.get('LINKNUM')} lien(s) FC (selon le zoning)"
-        expected = len(self.ctx["local"]["rep_lifs"]) * len(self.ctx["remote"]["rep_lifs"])
+        expected = _expected_links(self.ctx["local"]["rep_lifs"], self.ctx["remote"]["rep_lifs"])
         if not _empty(rd.get("LOCAL_REP_PORT_GROUP_ID")) and not _empty(rd.get("REMOTE_REP_PORT_GROUP_ID")):
             return True, f"groupes associés, {rd.get('LINKNUM')}/{expected} liens"
         if not self._apply(key, f"création et association des groupes de ports ({expected} liens attendus)"):

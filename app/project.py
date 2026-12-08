@@ -133,10 +133,10 @@ MGMT_CONTROLLERS = ("a", "b", "c", "d")
 
 
 # Réseaux qui admettent un 2e sous-réseau (deuxième fault domain / fabric :
-# ex. iSCSI 10.10.10.0/24 sur FT1 et 10.10.30.0/24 sur FT2), avec sa propre
+# ex. iSCSI ou réplication 10.10.10.0/24 sur FT1 et 10.10.30.0/24 sur FT2), avec sa propre
 # passerelle et son VLAN. Stocké sous "ft2" dans le réseau (commun ou de la
 # baie), pool "<rôle>#2" (ou "<rôle>#2@<id baie>").
-SUBNET2_ROLES = ("iscsi",)
+SUBNET2_ROLES = ("iscsi", "replication")
 
 
 def bay_pool_key(role, bay_id):

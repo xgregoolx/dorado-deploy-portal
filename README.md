@@ -28,11 +28,12 @@ de la sortie d'usine jusqu'au rapport d'installation.
   sur la vue arrière ; ports FC (WWPN à transmettre pour le zoning) ;
 - plages IP par rôle communes aux baies, ou **une plage par baie** (salles ou
   sites sur des sous-réseaux différents : plage, passerelle et VLAN propres) ;
-- iSCSI sur **deux sous-réseaux** (deuxième fault domain / fabric, case
-  « 2ᵉ sous-réseau (FT2) ») : plage, passerelle et VLAN propres au FT2 ; en
-  adresses imposées, les IP des deux sous-réseaux vont dans la même liste par
-  contrôleur, chacune prend le masque, la passerelle et le VLAN de son
-  sous-réseau (port switch compris) ;
+- iSCSI et réplication sur **deux sous-réseaux** (deuxième fault domain /
+  fabric, case « 2ᵉ sous-réseau (FT2) ») : plage, passerelle et VLAN propres au
+  FT2 ; en adresses imposées, les IP des deux sous-réseaux vont dans la même
+  liste par contrôleur, chacune prend le masque, la passerelle et le VLAN de son
+  sous-réseau (port switch compris) ; en réplication, le maillage n'attend que
+  les liens entre LIF d'un même sous-réseau (FT1↔FT1, FT2↔FT2) ;
 - deux modes d'adressage par réseau (management, service, réplication) :
   **plage**, où le portail attribue les IP, ou **adresses imposées** par le
   client, déclarées dans le projet (IP de chaque contrôleur A à D et switch pour le

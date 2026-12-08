@@ -13,7 +13,7 @@ export type ReplicationLink = "ip" | "fc";
 export const BAY_NETWORK_ROLES = ["iscsi", "nfs", "cifs", "replication"] as const;
 export type BayNetworkRole = (typeof BAY_NETWORK_ROLES)[number];
 /** Réseaux qui admettent un 2e sous-réseau (deuxième fault domain / fabric), cf app/project.py SUBNET2_ROLES. */
-export const SUBNET2_ROLES: readonly string[] = ["iscsi"];
+export const SUBNET2_ROLES: readonly string[] = ["iscsi", "replication"];
 export interface NetworkInput {
   range: string;
   gateway: string;
