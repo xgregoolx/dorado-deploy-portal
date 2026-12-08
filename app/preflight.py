@@ -23,7 +23,8 @@ import os
 import subprocess
 
 from app.ip_pool import IPPoolRegistry
-from app.project import FACTORY_IP, REPLICATION_TYPES, ip_service_roles, replication_over_ip, uses_fc
+from app.project import (FACTORY_IP, REPLICATION_TYPES, all_networks, bay_network, ip_service_roles,
+                         replication_over_ip, uses_fc)
 
 FACTORY_NET = ipaddress.ip_network("192.168.0.0/16")
 SERVICE_ROLES = ("iscsi", "nfs", "cifs")
@@ -70,13 +71,14 @@ def _local_ipv4():
 
 
 def _check_networks(checks, data, bays, pools_summary):
-    nets = data["common"]["networks"]
+    nets = {key: net for key, _, net in all_networks(data)}
+    label_of = {key: label for key, label, _ in all_networks(data)}
     bounds = {}
     for role, net in nets.items():
         if net.get("range"):
             b = _range_bounds(net["range"])
             if b is None:
-                _check(checks, f"net.{role}.invalid", "error", f"Plage {role} invalide", net["range"], "networks")
+                _check(checks, f"net.{role}.invalid", "error", f"Plage {label_of[role]} invalide", net["range"], "networks")
             else:
                 # La passerelle n'est jamais attribuée : elle ne compte pas si elle est dans la plage.
                 try:
@@ -114,29 +116,38 @@ def _check_networks(checks, data, bays, pools_summary):
         try:
             gw_ip = ipaddress.ip_address(gw)
         except ValueError:
-            _check(checks, f"net.{role}.gw", "error", f"Passerelle {role} invalide", gw, "networks")
+            _check(checks, f"net.{role}.gw", "error", f"Passerelle {label_of[role]} invalide", gw, "networks")
             continue
         if mask:
             subnet = ipaddress.ip_network(f"{bounds[role][0]}/{mask}", strict=False)
             if gw_ip not in subnet:
-                _check(checks, f"net.{role}.gw", "error", f"Passerelle {role} hors sous-réseau",
+                _check(checks, f"net.{role}.gw", "error", f"Passerelle {label_of[role]} hors sous-réseau",
                        f"{gw} n'est pas dans {subnet}.", "networks")
 
+    def effective(role):
+        """Plage utilisée par chaque baie pour `role` : [(baie, clé du pool)]."""
+        return [(b, bay_network(data, b, role)["pool"]) for b in bays]
+
+    def where(role):
+        return " / ".join(f"{b.get('code') or b['id']} {nets[k]['range']}" for b, k in effective(role))
+
     wanted = ip_service_roles(data)
-    missing = [r for r in wanted if r not in bounds]
+    missing = [f"{r.upper()} ({b.get('code') or b['id']})" if len(bays) > 1 else r.upper()
+               for r in wanted for b, k in effective(r) if k not in bounds]
     if missing:
         _check(checks, "net.service", "error", "Réseau de service non renseigné",
-               f"Protocole coché sans plage IP : {', '.join(r.upper() for r in missing)}.", "networks")
+               f"Protocole coché sans plage IP : {', '.join(missing)}.", "networks")
     elif wanted:
-        _check(checks, "net.service", "ok", "Réseaux de service", ", ".join(r.upper() for r in wanted), "networks")
+        _check(checks, "net.service", "ok", "Réseaux de service",
+               " · ".join(f"{r.upper()} {where(r)}" for r in wanted), "networks")
     if "fc" in data["common"]["protocols"]:
         _check(checks, "net.fc", "warning", "Hosts en FC : zoning à la charge du client",
                "Le portail ne configure pas la fabric SAN. Le déroulé fournit les WWPN des ports FC des baies "
                "à transmettre à l'équipe SAN, puis attend la confirmation du zoning.", "common")
 
     if replication_over_ip(data):
-        if "replication" in bounds:
-            _check(checks, "net.replication", "ok", "Réseau de réplication", nets["replication"]["range"], "networks")
+        if all(k in bounds for _, k in effective("replication")):
+            _check(checks, "net.replication", "ok", "Réseau de réplication", where("replication"), "networks")
         else:
             _check(checks, "net.replication", "error", "Réseau de réplication non renseigné",
                    f"Requis pour {REPLICATION_TYPES[data['replication']]} sur lien IP.", "networks")
@@ -149,7 +160,7 @@ def _check_networks(checks, data, bays, pools_summary):
         for b in roles[i + 1:]:
             (a0, a1, _), (b0, b1, _) = bounds[a], bounds[b]
             if a0 <= b1 and b0 <= a1:
-                _check(checks, f"net.overlap.{a}.{b}", "error", f"Plages {a} et {b} qui se chevauchent",
+                _check(checks, f"net.overlap.{a}.{b}", "error", f"Plages {label_of[a]} et {label_of[b]} qui se chevauchent",
                        f"{nets[a]['range']} / {nets[b]['range']}", "networks")
 
 
@@ -179,11 +190,11 @@ def _check_bays(checks, data, bays, license_dir):
 def _check_gateways(checks, data, pools):
     """Passerelle déjà attribuée à un équipement (allocation antérieure au
     filtrage des passerelles) : à libérer avant de déployer."""
-    for role, net in data["common"]["networks"].items():
+    for role, label, net in all_networks(data):
         gw = (net.get("gateway") or "").strip()
         holder = pools.owner_of(gw) if gw else None
         if holder:
-            _check(checks, f"net.{role}.gw_allocated", "error", f"Passerelle {role} attribuée à un équipement",
+            _check(checks, f"net.{role}.gw_allocated", "error", f"Passerelle {label} attribuée à un équipement",
                    f"{gw} est attribuée à {holder} (allocation antérieure) : vérifier que l'équipement ne la porte pas, "
                    "puis retirer cette entrée de backups/ip_allocations.json.", "networks")
 
@@ -229,15 +240,23 @@ def _check_switches(checks, data):
     else:
         _check(checks, "switch.vlans", "warning", "Aucun VLAN déclaré",
                "Les switchs seront amorcés sans VLAN de stockage (section VLANs).", "vlans")
-    nets = data["common"]["networks"]
-    used = [r for r in ip_service_roles(data) + (["replication"] if replication_over_ip(data) else []) if nets[r]["range"]]
-    missing = [r for r in used if not nets[r].get("vlan")]
+    roles = ip_service_roles(data) + (["replication"] if replication_over_ip(data) else [])
+    bays = data["bays"][: data["bay_count"]]
+    used = []  # (libellé, VLAN) par baie quand une baie a ses propres réseaux
+    for r in roles:
+        eff = [(b, bay_network(data, b, r)) for b in bays]
+        eff = [(b, n) for b, n in eff if n["range"]]
+        if any(n["own"] for _, n in eff):
+            used += [(f"{r} {b['code']}", n["vlan"]) for b, n in eff]
+        elif eff:
+            used.append((r, eff[0][1]["vlan"]))
+    missing = [label for label, vlan in used if not vlan]
     if missing:
         _check(checks, "switch.port_vlans", "warning", "Réseaux sans VLAN",
                f"{', '.join(missing)} : les ports Dorado de ces réseaux resteront dans le VLAN 1.", "networks")
     elif used:
         _check(checks, "switch.port_vlans", "ok", "VLAN des ports Dorado",
-               ", ".join(f"{r} {nets[r]['vlan']}" for r in used), "networks")
+               ", ".join(f"{label} {vlan}" for label, vlan in used), "networks")
     devices = serial_devices()
     if devices:
         _check(checks, "switch.console", "ok", "Adaptateur console", ", ".join(devices))

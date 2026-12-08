@@ -118,6 +118,38 @@ def replication_over_ip(data):
     return data["replication"] != "none" and data["replication_params"]["link"] == "ip"
 
 
+# Réseaux qu'une baie peut redéfinir (sites ou salles sur des sous-réseaux
+# différents) : sa plage a son propre pool, nommé "<rôle>@<id baie>".
+BAY_NETWORK_ROLES = ("iscsi", "nfs", "cifs", "replication")
+
+
+def bay_pool_key(role, bay_id):
+    return f"{role}@{bay_id}"
+
+
+def bay_network(data, bay, role):
+    """Réseau effectif d'une baie pour un rôle : (clé du pool, plage, passerelle,
+    VLAN). Plage propre à la baie si déclarée (VLAN commun à défaut du sien),
+    sinon le réseau commun."""
+    common = data["common"]["networks"][role]
+    own = ((bay.get("networks") or {}).get(role) or {}) if role in BAY_NETWORK_ROLES else {}
+    if own.get("range"):
+        return {"pool": bay_pool_key(role, bay["id"]), "range": own["range"], "gateway": own.get("gateway", ""),
+                "vlan": own.get("vlan") or common.get("vlan", ""), "own": True}
+    return {"pool": role, "range": common["range"], "gateway": common["gateway"],
+            "vlan": common.get("vlan", ""), "own": False}
+
+
+def all_networks(data):
+    """Tous les pools déclarés : [(clé, libellé, {range, gateway, vlan})]."""
+    out = [(role, role, net) for role, net in data["common"]["networks"].items()]
+    for bay in data["bays"]:
+        for role, net in (bay.get("networks") or {}).items():
+            if net.get("range"):
+                out.append((bay_pool_key(role, bay["id"]), f"{role} {bay.get('code') or bay['id']}", net))
+    return out
+
+
 def _bay_id(index):
     return f"baie{index + 1}"
 
@@ -212,6 +244,10 @@ class Project:
                 b["family"] = DEFAULT_FAMILY
         while len(bays) < MAX_BAYS:
             bays.append(_empty_bay(len(bays)))
+        for b in bays:
+            nets = b.setdefault("networks", {})
+            for role in BAY_NETWORK_ROLES:
+                nets.setdefault(role, {"range": "", "gateway": "", "vlan": ""})
         data.setdefault("hosts", [])
         data.setdefault("lun_groups", [])
         data.setdefault("name", "")
@@ -242,6 +278,12 @@ class Project:
             net["allocated"] = p["allocated"] if p else 0
             net["total"] = p["total"] if p else 0
             net["netmask"] = p["netmask"] if p else None
+        for b in data["bays"]:
+            for role, net in b["networks"].items():
+                p = summary.get(bay_pool_key(role, b["id"]))
+                net["allocated"] = p["allocated"] if p else 0
+                net["total"] = p["total"] if p else 0
+                net["netmask"] = p["netmask"] if p else None
         data["replication_types"] = REPLICATION_TYPES
         data["raid_choices"] = [{"value": v, "label": l} for v, l in RAID_CHOICES]
         np = data["network_params"]
@@ -414,20 +456,7 @@ class Project:
                 raise ProjectError("Protocole d'accès des hosts : en cocher au moins un (iSCSI, NFS, CIFS ou FC)")
             dc["protocols"] = protocols
         for role in NETWORK_ROLES:
-            net = (common.get("networks") or {}).get(role) or {}
-            ip_range = str(net.get("range") or "").strip()
-            gateway = str(net.get("gateway") or "").strip()
-            if gateway:
-                _check_ip(gateway, f"Passerelle {role}")
-            if ip_range:
-                try:
-                    next(iter(_parse_range(ip_range)), None)
-                except (ValueError, IPPoolError) as e:
-                    raise ProjectError(f"Plage {role} invalide : {e}")
-            vlan = str(net.get("vlan") or "").strip()
-            if vlan and (not vlan.isdigit() or not 1 <= int(vlan) <= 4094):
-                raise ProjectError(f"VLAN {role} : nombre entre 1 et 4094")
-            dc["networks"][role] = {"range": ip_range, "gateway": gateway, "vlan": vlan}
+            dc["networks"][role] = self._clean_network((common.get("networks") or {}).get(role) or {}, role)
         # Vérifié avant toute écriture pour ne pas appliquer une partie des plages.
         pools = IPPoolRegistry(self.pool_file)
         for role, net in dc["networks"].items():
@@ -446,6 +475,9 @@ class Project:
                 bay["family"] = src["family"]
             if src.get("password"):
                 bay["password"] = src["password"]
+            for role, net in (src.get("networks") or {}).items():
+                if role in BAY_NETWORK_ROLES:
+                    bay["networks"][role] = self._clean_network(net, f"{bay['code'] or bay['id']} {role}")
             if i < data["bay_count"]:
                 label = f"Baie {i + 1}"
                 _check_ip(bay["ip"], f"{label} : IP d'accès")
@@ -453,6 +485,12 @@ class Project:
                     raise ProjectError(f"{label} : code baie requis (jeton {{BAY}} de la nomenclature)")
                 if not bay["password"]:
                     raise ProjectError(f"{label} : mot de passe requis")
+        for bay in data["bays"]:
+            for role, net in bay["networks"].items():
+                key = bay_pool_key(role, bay["id"])
+                if not net["range"] and pools.has_pool(key) and pools.allocations(key):
+                    raise ProjectError(f"Plage {role} de {bay['code']} : {len(pools.allocations(key))} IP déjà "
+                                       "allouée(s), la plage ne peut pas être retirée")
         # Deux baies d'usine sur 192.168.128.101 : admis, le déroulé les
         # départage par ARP + ESN de la licence (cf app/preflight.py).
         if (data["bay_count"] == 2 and data["bays"][0]["ip"] == data["bays"][1]["ip"]
@@ -471,12 +509,36 @@ class Project:
             _check_ip(rp["quorum_ip"], "IP du serveur quorum")
         return data
 
+    @staticmethod
+    def _clean_network(net, label):
+        ip_range = str(net.get("range") or "").strip()
+        gateway = str(net.get("gateway") or "").strip()
+        if gateway:
+            _check_ip(gateway, f"Passerelle {label}")
+        if ip_range:
+            try:
+                next(iter(_parse_range(ip_range)), None)
+            except (ValueError, IPPoolError) as e:
+                raise ProjectError(f"Plage {label} invalide : {e}")
+        vlan = str(net.get("vlan") or "").strip()
+        if vlan and (not vlan.isdigit() or not 1 <= int(vlan) <= 4094):
+            raise ProjectError(f"VLAN {label} : nombre entre 1 et 4094")
+        return {"range": ip_range, "gateway": gateway, "vlan": vlan}
+
     def _sync_pools(self, current, data):
         """Plages déclarées -> pools d'allocation. Une plage vidée supprime
         le pool seulement s'il n'a encore rien alloué."""
         pools = IPPoolRegistry(self.pool_file)
         summary = pools.summary()
-        for role, net in data["common"]["networks"].items():
+        declared = {key for key, _, net in all_networks(data)}
+        for key in summary:
+            # Plage propre à une baie retirée : son pool disparaît (vérifié vide à l'enregistrement).
+            if "@" in key and key not in declared:
+                try:
+                    pools.delete_pool(key)
+                except IPPoolError as e:
+                    raise ProjectError(f"Plage {key} : {e}")
+        for role, _, net in all_networks(data):
             existing = summary.get(role)
             try:
                 if net["range"] and (not existing or existing["range"] != net["range"]):
@@ -492,8 +554,8 @@ class Project:
     def sync_gateways(self, data, pools=None):
         """Passerelles déclarées -> pools : la passerelle n'est jamais attribuée."""
         pools = pools or IPPoolRegistry(self.pool_file)
-        for role, net in data["common"]["networks"].items():
-            pools.set_gateway(role, (net.get("gateway") or "").strip() or None)
+        for key, _, net in all_networks(data):
+            pools.set_gateway(key, (net.get("gateway") or "").strip() or None)
 
     def _sync_bays(self, data):
         registry = BayRegistry(self.bays_file)

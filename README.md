@@ -24,6 +24,10 @@ de la sortie d'usine jusqu'au rapport d'installation.
 - licence, storage pool, NTP, DNS ;
 - interfaces de service (iSCSI, NFS, CIFS) et de réplication, choix des ports
   sur la vue arrière ; ports FC (WWPN à transmettre pour le zoning) ;
+- plages IP par rôle communes aux baies, ou **une plage par baie** (salles ou
+  sites sur des sous-réseaux différents : plage, passerelle et VLAN propres) ;
+  IP prise automatiquement ou **imposée** à la création de la LIF (ex. `.33`
+  pour le contrôleur A, `.34` pour le B) ;
 - inspection de mise en service (checklist « Site Deployment Quality Inspection »)
   et rapports HTML ;
 - hosts, initiateurs, LUN et mapping.

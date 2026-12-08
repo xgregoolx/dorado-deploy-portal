@@ -29,7 +29,7 @@ from app import base_config, fc as fc_mod, hosts as hosts_mod, hypermetro, inspe
 from app.bays import BayRegistry
 from app.dorado_api import DoradoAPI, DoradoAPIError
 from app.ip_pool import IPPoolError, IPPoolRegistry
-from app.project import FACTORY_IP, ip_service_roles, replication_over_ip
+from app.project import FACTORY_IP, bay_network, ip_service_roles, replication_over_ip
 from app.quorum_host import QuorumHostError
 from app.switch_api import SwitchAPI, SwitchAPIError
 from app.switch_console import ConsoleError, SwitchConsole, serial_devices
@@ -385,11 +385,13 @@ class Deployment:
         """Câblage constaté (table MAC des switchs) et VLAN voulu par port.
         Retourne (liens avec VLAN, ports Dorado attendus mais non vus)."""
         data = self._data()
-        nets = data["common"]["networks"]
         roles = ip_service_roles(data) + (["replication"] if replication_over_ip(data) else [])
-        vlan_of = {r: int(nets[r]["vlan"]) for r in roles if nets[r].get("vlan")}
-        if "nfs+cifs" not in vlan_of and ("nfs" in vlan_of or "cifs" in vlan_of):
-            vlan_of["nfs+cifs"] = vlan_of.get("nfs") or vlan_of["cifs"]
+        vlan_of = {}  # (id baie, rôle) -> VLAN : une baie peut avoir ses propres réseaux
+        for b in self.project.active_bays(data):
+            v = {r: int(bay_network(data, b, r)["vlan"]) for r in roles if bay_network(data, b, r)["vlan"]}
+            if "nfs+cifs" not in v and ("nfs" in v or "cifs" in v):
+                v["nfs+cifs"] = v.get("nfs") or v["cifs"]
+            vlan_of.update({(b["id"], r): vid for r, vid in v.items()})
         bays = []
         for b in self.project.active_bays(data):
             with self._api(b["id"]) as api:
@@ -406,10 +408,10 @@ class Deployment:
             with self._switch_api(sw_id) as api:
                 switches.append({"id": sw_id, "system": {}, "mac_table": api.get_mac_table(),
                                  "mlag": {"peer_link_ports": api.get_mlag().get("peer_link_ports", [])}})
-        links = [dict(l, vlan=vlan_of.get(l["role"])) for l in install_report._links(bays, switches)]
+        links = [dict(l, vlan=vlan_of.get((l["bay"], l["role"]))) for l in install_report._links(bays, switches)]
         seen = {(l["bay"], l["bay_port"]) for l in links}
         unseen = [f"{b['code']} {p['location']}" for b in bays for p in b["ports"]
-                  if p["role"] in vlan_of and (b["id"], p["location"]) not in seen]
+                  if (b["id"], p["role"]) in vlan_of and (b["id"], p["location"]) not in seen]
         return links, unseen
 
     def step_port_vlans(self, step):

@@ -1,5 +1,15 @@
+import { useState } from "react";
 import { KeyRound } from "lucide-react";
-import { ACCESS_PROTOCOLS, NETWORK_ROLES, type AccessProtocol, type ReplicationLink, type ReplicationType } from "@/api/types";
+import {
+  ACCESS_PROTOCOLS,
+  BAY_NETWORK_ROLES,
+  NETWORK_ROLES,
+  type AccessProtocol,
+  type BayNetworkRole,
+  type NetworkInput,
+  type ReplicationLink,
+  type ReplicationType,
+} from "@/api/types";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -209,74 +219,136 @@ function ProtocolsField({ draft, update }: SectionProps) {
   );
 }
 
-export function NetworksSection({ draft, update, usage }: SectionProps & { usage: Record<string, { allocated: number; total: number; netmask: string | null }> }) {
+type Usage = Record<string, { allocated: number; total: number; netmask: string | null } | undefined>;
+
+interface NetRowProps {
+  label: string;
+  sub?: boolean;
+  net: NetworkInput;
+  set: (field: keyof NetworkInput, value: string) => void;
+  usage?: Usage[string];
+  vlans: boolean;
+  mgmt: boolean;
+  cols: string;
+  rangePlaceholder: string;
+  vlanPlaceholder?: string;
+}
+
+function NetRow({ label, sub, net, set, usage: u, vlans, mgmt, cols, rangePlaceholder, vlanPlaceholder }: NetRowProps) {
   const t = useT();
+  const pct = u && u.total ? (100 * u.allocated) / u.total : 0;
+  return (
+    <div className={cn("grid grid-cols-2 items-center gap-2 rounded-lg border bg-muted/30 p-3 md:gap-3 md:border-0 md:bg-transparent md:p-1", cols)}>
+      <span className={cn("col-span-2 font-mono text-[13px] md:col-span-1", sub ? "pl-3 text-muted-foreground" : "font-medium")}>{label}</span>
+      <Input
+        aria-label={`${label} · ${t.project.networks.range}`}
+        className="col-span-2 font-mono text-[13px] md:col-span-1"
+        placeholder={rangePlaceholder}
+        value={net.range}
+        onChange={(e) => set("range", e.target.value)}
+      />
+      <Input
+        aria-label={`${label} · ${t.project.networks.gateway}`}
+        className="font-mono text-[13px]"
+        placeholder={t.project.networks.gateway}
+        value={net.gateway}
+        onChange={(e) => set("gateway", e.target.value)}
+      />
+      {vlans &&
+        (mgmt ? (
+          <span className="text-xs text-muted-foreground" title={t.project.networks.vlanMgmt}>–</span>
+        ) : (
+          <Input
+            aria-label={`${label} · VLAN`}
+            className="font-mono text-[13px]"
+            placeholder={vlanPlaceholder ?? "VLAN"}
+            inputMode="numeric"
+            value={net.vlan}
+            onChange={(e) => set("vlan", e.target.value.replace(/\D/g, "").slice(0, 4))}
+          />
+        ))}
+      <span className="font-mono text-xs text-muted-foreground">{u?.netmask ?? "–"}</span>
+      <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:justify-end">
+        {u && u.total ? (
+          <>
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted md:hidden">
+              <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {u.allocated} / {u.total}
+            </span>
+          </>
+        ) : (
+          <span className="text-xs text-muted-foreground">–</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function NetworksSection({ draft, update, usage }: SectionProps & { usage: Usage }) {
+  const t = useT();
+  const n = t.project.networks;
   // Switchs Huawei : VLAN où le déroulé met les ports Dorado de chaque réseau.
   const vlans = draft.network === "huawei";
   const cols = vlans ? "md:grid-cols-[8rem_1fr_11rem_5rem_8rem_6rem]" : "md:grid-cols-[8rem_1fr_11rem_8rem_6rem]";
+  const bays = draft.bays.slice(0, draft.bay_count);
+  // Plage par baie (salles / sites sur des sous-réseaux différents) : ouverte si déjà renseignée.
+  const [perBay, setPerBay] = useState<Partial<Record<BayNetworkRole, boolean>>>(() =>
+    Object.fromEntries(BAY_NETWORK_ROLES.map((r) => [r, bays.some((b) => b.networks[r].range)])),
+  );
+  const togglePerBay = (role: BayNetworkRole, on: boolean) => {
+    setPerBay((p) => ({ ...p, [role]: on }));
+    if (!on) update((d) => d.bays.forEach((b) => void (b.networks[role] = { range: "", gateway: "", vlan: "" })));
+  };
   return (
-    <Section id="networks" title={t.project.networks.title} description={t.project.networks.hint + (vlans ? ` ${t.project.networks.vlanHint}` : "")} delay={0.12}>
+    <Section id="networks" title={n.title} description={n.hint + (vlans ? ` ${n.vlanHint}` : "")} delay={0.12}>
       <div className={cn("hidden gap-3 px-1 pb-2 text-xs font-medium text-muted-foreground md:grid", cols)}>
-        <span>{t.project.networks.role}</span>
-        <span>{t.project.networks.range}</span>
-        <span>{t.project.networks.gateway}</span>
+        <span>{n.role}</span>
+        <span>{n.range}</span>
+        <span>{n.gateway}</span>
         {vlans && <span>VLAN</span>}
-        <span>{t.project.networks.netmask}</span>
-        <span className="text-right">{t.project.networks.allocated}</span>
+        <span>{n.netmask}</span>
+        <span className="text-right">{n.allocated}</span>
       </div>
       <div className="flex flex-col gap-3 md:gap-2">
         {NETWORK_ROLES.filter((role) => networkRelevant(draft, role) || draft.common.networks[role].range).map((role) => {
-          const net = draft.common.networks[role];
-          const u = usage[role];
-          const pct = u && u.total ? (100 * u.allocated) / u.total : 0;
+          const bayRole = (BAY_NETWORK_ROLES as readonly string[]).includes(role) ? (role as BayNetworkRole) : null;
+          const split = bayRole !== null && bays.length > 1 && Boolean(perBay[bayRole]);
           return (
-            <div
-              key={role}
-              className={cn("grid grid-cols-2 items-center gap-2 rounded-lg border bg-muted/30 p-3 md:gap-3 md:border-0 md:bg-transparent md:p-1", cols)}
-            >
-              <span className="col-span-2 font-mono text-[13px] font-medium md:col-span-1">{role}</span>
-              <Input
-                aria-label={`${role} · ${t.project.networks.range}`}
-                className="col-span-2 font-mono text-[13px] md:col-span-1"
-                placeholder={t.project.networks.undefined}
-                value={net.range}
-                onChange={(e) => update((d) => void (d.common.networks[role].range = e.target.value))}
+            <div key={role} className="flex flex-col gap-2 md:gap-1">
+              <NetRow
+                label={role}
+                net={draft.common.networks[role]}
+                set={(field, value) => update((d) => void (d.common.networks[role][field] = value))}
+                usage={usage[role]}
+                vlans={vlans}
+                mgmt={role === "management"}
+                cols={cols}
+                rangePlaceholder={split ? n.commonUnused : n.undefined}
               />
-              <Input
-                aria-label={`${role} · ${t.project.networks.gateway}`}
-                className="font-mono text-[13px]"
-                placeholder={t.project.networks.gateway}
-                value={net.gateway}
-                onChange={(e) => update((d) => void (d.common.networks[role].gateway = e.target.value))}
-              />
-              {vlans &&
-                (role === "management" ? (
-                  <span className="text-xs text-muted-foreground" title={t.project.networks.vlanMgmt}>–</span>
-                ) : (
-                  <Input
-                    aria-label={`${role} · VLAN`}
-                    className="font-mono text-[13px]"
-                    placeholder="VLAN"
-                    inputMode="numeric"
-                    value={net.vlan}
-                    onChange={(e) => update((d) => void (d.common.networks[role].vlan = e.target.value.replace(/\D/g, "").slice(0, 4)))}
+              {bayRole && bays.length > 1 && (
+                <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground md:pl-[8.75rem]">
+                  <Checkbox checked={split} onCheckedChange={(v) => togglePerBay(bayRole, v === true)} />
+                  {n.perBay}
+                </label>
+              )}
+              {split &&
+                bays.map((b, i) => (
+                  <NetRow
+                    key={i}
+                    sub
+                    label={`↳ ${b.code || `#${i + 1}`}`}
+                    net={b.networks[bayRole]}
+                    set={(field, value) => update((d) => void (d.bays[i]!.networks[bayRole][field] = value))}
+                    usage={usage[`${bayRole}@baie${i + 1}`]}
+                    vlans={vlans}
+                    mgmt={false}
+                    cols={cols}
+                    rangePlaceholder={n.useCommon}
+                    vlanPlaceholder={draft.common.networks[role].vlan || "VLAN"}
                   />
                 ))}
-              <span className="font-mono text-xs text-muted-foreground">{u?.netmask ?? "–"}</span>
-              <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:justify-end">
-                {u && u.total ? (
-                  <>
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted md:hidden">
-                      <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {u.allocated} / {u.total}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-xs text-muted-foreground">–</span>
-                )}
-              </div>
             </div>
           );
         })}

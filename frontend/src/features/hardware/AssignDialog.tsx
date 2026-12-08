@@ -1,7 +1,7 @@
 import { Loader2, TriangleAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useAssignPorts, useNaming, usePools, useProject } from "@/api/queries";
-import { ASSIGNABLE_ROLES, type AssignInput, type AssignRole, type NetworkRole, type Port } from "@/api/types";
+import { ASSIGNABLE_ROLES, type AssignInput, type AssignRole, type BayNetworkRole, type NetworkRole, type Port, type Project } from "@/api/types";
 import { StatusMessage, type Status } from "@/components/layout/StatusMessage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,6 +11,22 @@ import { Select } from "@/components/ui/select";
 import { useT } from "@/i18n";
 import { fmt } from "@/lib/utils";
 import { lifName, portShortName, portSlot } from "./lif-name";
+
+/** Réseau effectif de la baie pour un rôle : sa plage propre si déclarée, sinon la commune (cf app/project.py bay_network). */
+function bayNetwork(project: Project | undefined, bay: string, role: AssignRole) {
+  const own = project?.bays.find((b) => b.id === bay)?.networks?.[role as BayNetworkRole];
+  if (own?.range) return { poolKey: `${role}@${bay}`, gateway: own.gateway };
+  return { poolKey: role as string, gateway: project?.common.networks[role as NetworkRole]?.gateway ?? "" };
+}
+
+/** a.b.c.d + n (null si l'IP est invalide ou déborde). */
+function addIp(ip: string, n: number): string | null {
+  const parts = ip.trim().split(".").map(Number);
+  if (parts.length !== 4 || parts.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return null;
+  const v = parts.reduce((acc, x) => acc * 256 + x, 0) + n;
+  if (v > 0xffffffff) return null;
+  return [24, 16, 8, 0].map((sh) => Math.floor(v / 2 ** sh) % 256).join(".");
+}
 
 interface Props {
   bay: string;
@@ -35,20 +51,21 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
   const first = ports[0];
 
   const [role, setRole] = useState<AssignRole>(existing ?? roles[0] ?? "iscsi");
-  const pool = pools?.[role];
-  const network = project?.common.networks[role as NetworkRole];
+  const pool = pools?.[bayNetwork(project, bay, role).poolKey];
   const [name, setName] = useState(() => (first && naming ? first.lif_name || lifName(naming, role, first) : ""));
   const [mask, setMask] = useState(pool?.netmask ?? "255.255.255.0");
-  const [gateway, setGateway] = useState(network?.gateway ?? "");
+  const [gateway, setGateway] = useState(bayNetwork(project, bay, role).gateway);
+  const [ip, setIp] = useState("");
   const [mtu, setMtu] = useState(project?.common.mtu ?? 9000);
   const [status, setStatus] = useState<Status>(null);
 
   const changeRole = (next: AssignRole) => {
     setRole(next);
     if (single && first && naming) setName(first.lif_name || lifName(naming, next, first));
-    const nextPool = pools?.[next];
+    const nextNet = bayNetwork(project, bay, next);
+    const nextPool = pools?.[nextNet.poolKey];
     if (nextPool?.netmask) setMask(nextPool.netmask);
-    setGateway(project?.common.networks[next as NetworkRole]?.gateway ?? "");
+    setGateway(nextNet.gateway);
   };
 
   // Plusieurs ports : ceux qui ont déjà une LIF sont ignorés.
@@ -58,7 +75,12 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!naming) return;
-    const items: AssignInput[] = todo.map((p) => ({
+    const wanted = ip.trim();
+    if (wanted && !addIp(wanted, todo.length - 1)) {
+      setStatus({ kind: "error", text: `${a.ip} : ${wanted}` });
+      return;
+    }
+    const items: AssignInput[] = todo.map((p, i) => ({
       bay,
       role,
       controller: p.controller ?? "",
@@ -68,6 +90,7 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
       mask: effectiveMask,
       gateway: gateway.trim() || null,
       mtu,
+      ...(wanted ? { ip: addIp(wanted, i) ?? "" } : {}),
     }));
     mutation.mutate(
       {
@@ -137,6 +160,14 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
           </ul>
         </div>
       )}
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="assign-ip">
+          {single ? a.ip : a.firstIp} <span className="font-normal text-muted-foreground">({t.common.optional})</span>
+        </Label>
+        <Input id="assign-ip" className="font-mono text-[13px]" inputMode="decimal" placeholder={a.ipAuto} value={ip} onChange={(e) => setIp(e.target.value)} />
+        <p className="text-xs text-muted-foreground">{single ? a.ipHint : a.firstIpHint}</p>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">

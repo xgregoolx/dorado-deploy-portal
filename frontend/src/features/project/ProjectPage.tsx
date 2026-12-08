@@ -59,7 +59,11 @@ function ProjectForm({ project, onSwitched, status, setStatus }: { project: Proj
     });
   };
 
-  const usage = project.common.networks;
+  // Pools communs (par rôle) et pools propres à une baie (« rôle@baie »).
+  const usage = {
+    ...project.common.networks,
+    ...Object.fromEntries(project.bays.flatMap((b) => Object.entries(b.networks ?? {}).map(([r, net]) => [`${r}@${b.id}`, net]))),
+  };
   // Modifications non enregistrées : le contrôle porte sur le projet enregistré.
   const dirty = useMemo(() => JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(draftFromProject(project))), [draft, project]);
   const showReplication = draft.bay_count > 1 && draft.replication !== "none";

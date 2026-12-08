@@ -9,6 +9,14 @@ export type NetworkRole = (typeof NETWORK_ROLES)[number];
 export const ACCESS_PROTOCOLS = ["iscsi", "nfs", "cifs", "fc"] as const;
 export type AccessProtocol = (typeof ACCESS_PROTOCOLS)[number];
 export type ReplicationLink = "ip" | "fc";
+/** Réseaux qu'une baie peut redéfinir (autre salle / autre sous-réseau), cf app/project.py. */
+export const BAY_NETWORK_ROLES = ["iscsi", "nfs", "cifs", "replication"] as const;
+export type BayNetworkRole = (typeof BAY_NETWORK_ROLES)[number];
+export interface NetworkInput {
+  range: string;
+  gateway: string;
+  vlan: string;
+}
 
 export interface Network {
   range: string;
@@ -33,6 +41,8 @@ export interface ProjectBay {
   has_password: boolean;
   /** Licence déposée sur le projet : son ESN identifie la baie physique. */
   license?: { file: string; esn: string };
+  /** Plages propres à la baie ; range vide = plage commune du projet. */
+  networks?: Partial<Record<BayNetworkRole, Network>>;
 }
 
 export type PreflightLevel = "error" | "warning" | "ok";
@@ -134,7 +144,15 @@ export interface ProjectInput {
     protocols: AccessProtocol[];
     networks: Record<NetworkRole, { range: string; gateway: string; vlan: string }>;
   };
-  bays: { code: string; site: string; ip: string; user: string; password: string; family?: DeviceFamily }[];
+  bays: {
+    code: string;
+    site: string;
+    ip: string;
+    user: string;
+    password: string;
+    family?: DeviceFamily;
+    networks: Record<BayNetworkRole, NetworkInput>;
+  }[];
   replication_params: ReplicationParams;
 }
 
@@ -427,6 +445,8 @@ export interface AssignInput {
   mask: string;
   gateway: string | null;
   mtu: number;
+  /** IP imposée (dans la plage) ; absente = première IP libre. */
+  ip?: string;
 }
 
 // ---------------------------------------------------------------------

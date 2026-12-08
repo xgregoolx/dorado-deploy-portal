@@ -150,6 +150,26 @@ class IPPoolRegistry:
         self._save()
         return True
 
+    def claim(self, role, ip, owner, note=""):
+        """Attribue une IP choisie par l'opérateur : elle doit être dans la
+        plage du pool `role`, différente de la passerelle et libre."""
+        try:
+            ip = str(ipaddress.IPv4Address(str(ip).strip()))
+        except ValueError:
+            raise IPPoolError(f"IP invalide : {ip}")
+        pool = self._data["pools"].get(role)
+        if pool is None:
+            raise IPPoolError(f"Pool '{role}' inexistant")
+        if ip == pool.get("gateway"):
+            raise IPPoolError(f"{ip} est la passerelle du réseau {role}")
+        if ip not in self.addresses(role):
+            raise IPPoolError(f"{ip} hors de la plage {role} ({pool['range']})")
+        holder = self.owner_of(ip)
+        if holder:
+            raise IPPoolError(f"{ip} déjà attribuée à {holder}")
+        self.reserve(ip, role, owner, note)
+        return ip
+
     def release_owner_prefix(self, prefix, keep_roles=("management",)):
         """Libère les IP dont le propriétaire commence par `prefix` (nettoyage
         d'une baie), sauf les rôles `keep_roles`. Retourne le nombre libéré."""

@@ -1,7 +1,18 @@
-import { NETWORK_ROLES, type NetworkRole, type Project, type ProjectInput } from "@/api/types";
+import { BAY_NETWORK_ROLES, NETWORK_ROLES, type BayNetworkRole, type NetworkInput, type NetworkRole, type Project, type ProjectInput } from "@/api/types";
 
 /** Brouillon du formulaire : ce que POST /api/project attend. */
 export type Draft = ProjectInput;
+
+function bayNetworks(src?: Partial<Record<BayNetworkRole, Partial<NetworkInput>>>): Record<BayNetworkRole, NetworkInput> {
+  return Object.fromEntries(
+    BAY_NETWORK_ROLES.map((role) => {
+      const n = src?.[role];
+      return [role, { range: n?.range ?? "", gateway: n?.gateway ?? "", vlan: n?.vlan ?? "" }];
+    }),
+  ) as Record<BayNetworkRole, NetworkInput>;
+}
+
+const trimNet = (n: NetworkInput): NetworkInput => ({ range: n.range.trim(), gateway: n.gateway.trim(), vlan: n.vlan.trim() });
 
 function pad(values: string[], size: number): string[] {
   return Array.from({ length: size }, (_, i) => values[i] ?? "");
@@ -33,7 +44,7 @@ export function draftFromProject(p: Project): Draft {
       protocols: [...p.common.protocols],
       networks,
     },
-    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family })),
+    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family, networks: bayNetworks(b.networks) })),
     replication_params: { ...p.replication_params },
   };
 }
@@ -68,7 +79,15 @@ export function toInput(d: Draft): ProjectInput {
         Object.entries(d.common.networks).map(([role, n]) => [role, { range: n.range.trim(), gateway: n.gateway.trim(), vlan: n.vlan.trim() }]),
       ) as Draft["common"]["networks"],
     },
-    bays: d.bays.map((b) => ({ code: b.code.trim(), site: b.site.trim(), ip: b.ip.trim(), user: b.user.trim(), password: b.password, ...(b.family ? { family: b.family } : {}) })),
+    bays: d.bays.map((b) => ({
+      code: b.code.trim(),
+      site: b.site.trim(),
+      ip: b.ip.trim(),
+      user: b.user.trim(),
+      password: b.password,
+      ...(b.family ? { family: b.family } : {}),
+      networks: bayNetworks(Object.fromEntries(Object.entries(b.networks).map(([r, n]) => [r, trimNet(n)]))),
+    })),
   };
 }
 

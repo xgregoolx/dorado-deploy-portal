@@ -171,7 +171,9 @@ def collect(project, deployment_state=None):
                     "replication": data["replication"], "network": data.get("network"),
                     "protocols": data["common"]["protocols"], "replication_link": data["replication_params"]["link"],
                     "ntp": data["common"]["ntp"], "dns": data["common"]["dns"],
-                    "networks": {r: {"range": n["range"], "gateway": n["gateway"]} for r, n in data["common"]["networks"].items() if n["range"]},
+                    "networks": {r: {"range": n["range"], "gateway": n["gateway"]} for r, n in data["common"]["networks"].items() if n["range"]}
+                    | {f"{r}|{b['code']}": {"range": n["range"], "gateway": n["gateway"]}
+                       for b in project.active_bays(data) for r, n in (b.get("networks") or {}).items() if n.get("range")},
                     "quorum_ip": data["replication_params"].get("quorum_ip") if data["replication"] == "hypermetro" else None,
                     "hosts": data["hosts"], "lun_groups": data["lun_groups"]},
         "bays": bays,
@@ -376,7 +378,7 @@ def render(report):
 
     s.append("<section><h2>Variables communes</h2>" + _kv([
         ("NTP", _esc(", ".join(p["ntp"]) or "–")), ("DNS", _esc(", ".join(p["dns"]) or "–")),
-        *[(f"Réseau {ROLE_LABEL.get(r, r)}", f"<code>{_esc(n['range'])}</code>" + (f" · passerelle <code>{_esc(n['gateway'])}</code>" if n["gateway"] else ""))
+        *[(f"Réseau {ROLE_LABEL.get(r.split('|')[0], r.split('|')[0])}" + (f" {r.split('|')[1]}" if "|" in r else ""), f"<code>{_esc(n['range'])}</code>" + (f" · passerelle <code>{_esc(n['gateway'])}</code>" if n["gateway"] else ""))
           for r, n in p["networks"].items()],
     ]) + "</section>")
 

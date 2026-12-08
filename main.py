@@ -20,7 +20,7 @@ from app.device_profile import capabilities_for
 from app.hardware_layout import PROTECTED_LIF_ROLES, build_chassis, build_front_view, build_rear_view
 from app.ip_pool import IPPoolError, IPPoolRegistry
 from app import bay_backup, bay_ops, deploy, inspection, install_report, preflight, project_files, quorum_deploy
-from app.project import Project, ProjectError
+from app.project import Project, ProjectError, bay_network
 from app.quorum_host import QuorumHost, QuorumHostError
 from app.switches import SwitchRegistry
 from app.switch_api import SwitchAPI, SwitchAPIError
@@ -562,13 +562,20 @@ def api_hardware_assign():
     if role not in ("management", "replication", *ROLE_PROTOCOL):
         return jsonify({"error": f"rôle non assignable : {role}"}), 400
 
+    bay_id = body.get("bay") or DEFAULT_BAY
+    # Plage propre à la baie (autre salle, autre sous-réseau) si déclarée.
+    pool_key = role
+    if role != "management":
+        proj_data = project().load()
+        proj_bay = next((b for b in proj_data["bays"] if b["id"] == bay_id), None)
+        if proj_bay:
+            pool_key = bay_network(proj_data, proj_bay, role)["pool"]
     pool = IPPoolRegistry(POOL_FILE)
     if not mask:
-        mask = pool.summary().get(role, {}).get("netmask")
+        mask = pool.summary().get(pool_key, {}).get("netmask")
     if not all([role, controller, name, mask]):
         return jsonify({"error": "role, controller, name et mask sont requis (masque non déductible du pool - plage déclarée en a-b plutôt qu'en CIDR)"}), 400
 
-    bay_id = body.get("bay") or DEFAULT_BAY
     iom_number = body.get("iom")
     iom_name = f"IOM{iom_number}" if iom_number is not None else None
     owner = f"{bay_id}:ctrl{controller}" + (
@@ -576,8 +583,12 @@ def api_hardware_assign():
         else f"/{iom_name}/P{body['port']}" if iom_name else f"/P{body['port']}"
     )
 
+    wanted_ip = str(body.get("ip") or "").strip()
     try:
-        new_ip = pool.allocate(role, owner=owner, note=name)
+        if wanted_ip:
+            new_ip = pool.claim(pool_key, wanted_ip, owner=owner, note=name)
+        else:
+            new_ip = pool.allocate(pool_key, owner=owner, note=name)
     except IPPoolError as e:
         return jsonify({"error": str(e)}), 400
 
@@ -607,7 +618,7 @@ def api_hardware_assign():
                     gateway=gateway,
                     mtu=mtu,
                 )
-    except (DoradoAPIError, KeyError) as e:
+    except Exception as e:  # baie injoignable comprise : l'IP ne doit pas rester réservée
         pool.release(new_ip)
         return jsonify({"error": str(e)}), 502
 
