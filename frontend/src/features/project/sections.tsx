@@ -390,21 +390,23 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
               {fixed &&
                 bayRole &&
                 bays.map((b, i) => (
-                  <div key={`fixed-${i}`} className="grid items-center gap-2 px-1 md:grid-cols-[8rem_1fr_1fr] md:gap-3">
-                    <span className="pl-3 font-mono text-[13px] text-muted-foreground">↳ {b.code || `#${i + 1}`}</span>
-                    {CONTROLLERS.map((c) => (
-                      <Input
-                        key={c}
-                        aria-label={`${role} · ${b.code} · ${fmt(n.ctrlIps, { ctrl: c })}`}
-                        className="font-mono text-[13px]"
-                        inputMode="decimal"
-                        placeholder={fmt(n.ctrlIps, { ctrl: c })}
-                        value={b.fixed_ips[bayRole][c].join(", ")}
-                        onChange={(e) =>
-                          update((d) => void (d.bays[i]!.fixed_ips[bayRole][c] = e.target.value.split(/[\s,;]+/)))
-                        }
-                      />
-                    ))}
+                  <div key={`fixed-${i}`} className="grid items-start gap-2 px-1 md:grid-cols-[8rem_1fr] md:gap-3">
+                    <span className="pl-3 pt-2 font-mono text-[13px] text-muted-foreground">↳ {b.code || `#${i + 1}`}</span>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {CONTROLLERS.map((c) => (
+                        <Input
+                          key={c}
+                          aria-label={`${role} · ${b.code} · ${fmt(n.ctrlIps, { ctrl: c })}`}
+                          className="font-mono text-[13px]"
+                          inputMode="decimal"
+                          placeholder={fmt(c === "C" || c === "D" ? n.ctrlIpsOpt : n.ctrlIps, { ctrl: c })}
+                          value={b.fixed_ips[bayRole][c].join(", ")}
+                          onChange={(e) =>
+                            update((d) => void (d.bays[i]!.fixed_ips[bayRole][c] = e.target.value.split(/[\s,;]+/)))
+                          }
+                        />
+                      ))}
+                    </div>
                   </div>
                 ))}
             </div>

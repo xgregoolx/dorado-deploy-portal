@@ -178,6 +178,7 @@ export const zh: Messages = {
       subnet: "CIDR 子网（例如 10.0.20.0/24）",
       fixedHint: "门户不会自动选择 IP：请按控制器填写客户指定的 IP（以逗号分隔）。创建 LIF 时，每个端口依次使用其控制器列表中的下一个 IP。",
       fixedMgmtHint: "门户不会自动选择 IP：请在“阵列”部分填写每个控制器的 IP（交换机的 IP 在“交换机”部分填写）。",
+      ctrlIpsOpt: "控制器 {ctrl}（四控阵列）：IP",
       ctrlIps: "控制器 {ctrl}：IP 以逗号分隔",
       perBay: "每台阵列使用不同地址段（不同机房或站点、不同子网）",
       useCommon: "= 公共地址段",

@@ -231,12 +231,18 @@ def _check_declared(checks, data, bays, pools):
         for b in bays:
             net = bay_network(data, b, role)
             addresses = set(pools.addresses(net["pool"]))
+            # C et D n'existent que sur les baies à quatre contrôleurs : vides, ils sont ignorés.
+            if not any(declared_ips(b, role, c) for c in CONTROLLERS):
+                problems.append(f"{b.get('code') or b['id']} : aucune IP")
+            elif not all(declared_ips(b, role, c) for c in ("A", "B")):
+                empty = [c for c in ("A", "B") if not declared_ips(b, role, c)]
+                _check(checks, f"net.{role}.{b['id']}.declared_ab", "warning",
+                       f"{b.get('code') or b['id']} : pas d'IP {role} sur le contrôleur {', '.join(empty)}",
+                       "Sans LIF sur les deux contrôleurs, la perte d'un contrôleur coupe l'accès.", "networks")
             for c in CONTROLLERS:
                 ips = declared_ips(b, role, c)
                 count += len(ips)
                 who = f"{b.get('code') or b['id']} {c}"
-                if not ips:
-                    problems.append(f"{who} : aucune IP")
                 for ip in ips:
                     holder = pools.owner_of(ip)
                     if ip == net["gateway"]:

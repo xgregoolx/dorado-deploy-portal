@@ -19,7 +19,8 @@ export interface NetworkInput {
 }
 /** Adressage : plage où le portail prend les IP, ou adresses imposées saisies dans le projet. */
 export type NetworkMode = "range" | "fixed";
-export const CONTROLLERS = ["A", "B"] as const;
+/** C et D : baies à quatre contrôleurs (laisser vides sinon). */
+export const CONTROLLERS = ["A", "B", "C", "D"] as const;
 export type CtrlLetter = (typeof CONTROLLERS)[number];
 export type FixedIps = Record<BayNetworkRole, Record<CtrlLetter, string[]>>;
 

@@ -178,6 +178,7 @@ export const fr = {
       subnet: "sous-réseau en CIDR (ex. 10.0.20.0/24)",
       fixedHint: "Le portail ne choisit aucune IP : saisir celles du client par contrôleur (séparées par des virgules). À la création des LIF, chaque port prend la suivante de la liste de son contrôleur.",
       fixedMgmtHint: "Le portail ne choisit aucune IP : saisir l'IP de chaque contrôleur dans la section Baies (et de chaque switch dans la section Switchs).",
+      ctrlIpsOpt: "Contrôleur {ctrl} (baie à 4 contrôleurs) : IP",
       ctrlIps: "Contrôleur {ctrl} : IP séparées par des virgules",
       perBay: "Une plage différente par baie (salles ou sites sur des sous-réseaux différents)",
       useCommon: "= plage commune",

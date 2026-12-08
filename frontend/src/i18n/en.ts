@@ -179,6 +179,7 @@ export const en: Messages = {
       subnet: "subnet in CIDR (e.g. 10.0.20.0/24)",
       fixedHint: "The portal picks no IP: enter the customer's IPs per controller (comma-separated). When creating LIFs, each port takes the next one from its controller's list.",
       fixedMgmtHint: "The portal picks no IP: enter each controller's IP in the Arrays section (and each switch's in the Switches section).",
+      ctrlIpsOpt: "Controller {ctrl} (4-controller array): IPs",
       ctrlIps: "Controller {ctrl}: comma-separated IPs",
       perBay: "A different range per array (rooms or sites on different subnets)",
       useCommon: "= common range",

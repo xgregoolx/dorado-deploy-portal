@@ -125,7 +125,8 @@ BAY_NETWORK_ROLES = ("iscsi", "nfs", "cifs", "replication")
 # plage ; "fixed" = adresses imposées par le client, saisies dans le projet
 # (la plage n'est alors que le sous-réseau, en CIDR).
 NETWORK_MODES = ("range", "fixed")
-CONTROLLERS = ("A", "B")
+# Contrôleurs des LIF : A et B, plus C et D sur les baies à quatre contrôleurs.
+CONTROLLERS = ("A", "B", "C", "D")
 
 
 def bay_pool_key(role, bay_id):

@@ -31,7 +31,7 @@ de la sortie d'usine jusqu'au rapport d'installation.
 - deux modes d'adressage par réseau (management, service, réplication) :
   **plage**, où le portail attribue les IP, ou **adresses imposées** par le
   client, déclarées dans le projet (IP de chaque contrôleur et switch pour le
-  management, liste d'IP par contrôleur pour les LIF : chaque port prend la
+  management, liste d'IP par contrôleur A à D pour les LIF : chaque port prend la
   suivante) ; une IP peut aussi être saisie à la création d'une LIF ;
 - inspection de mise en service (checklist « Site Deployment Quality Inspection »)
   et rapports HTML ;
