@@ -537,26 +537,39 @@ class Deployment:
         except DoradoAPIError as e:
             self.log(step, f"{owner_bay['code']} : mot de passe NON aligné ({e}) ; elle accepte celui de l'autre baie")
 
-    def _set_extra_mgmt(self, step, api, bay, ips, mask, gateway, connected):
-        """Baie déjà sur son IP définitive : pose les IP saisies pour C et D si
-        elles ne sont pas déjà en place (A et B ne sont pas touchés)."""
-        done = []
-        for ctrl in ("C", "D"):
-            if ctrl not in ips:
-                continue
+    def _align_mgmt(self, step, api, bay, ips, mask, gateway, connected):
+        """Baie déjà sur une IP de management : met chaque contrôleur (A, B, et C/D
+        si saisis) sur l'IP voulue par le projet. Le contrôleur par lequel le
+        portail est connecté passe en dernier (son changement coupe la session).
+        Retourne (contrôleurs changés, contrôleur de la session s'il a changé)."""
+        ports = {}
+        for ctrl in ips:
             port = api.get_management_eth_port(ctrl)
             if port is None:
-                raise StepFailed(f"IP de management saisie pour le contrôleur {ctrl}, mais {bay['code']} "
-                                 f"n'a pas de port MGMT {ctrl} : vider ce champ dans le projet, puis Réessayer")
-            if port.get("IPV4ADDR") == ips[ctrl]:
-                continue
-            if port.get("IPV4ADDR") == connected:
-                raise StepFailed(f"Le portail est connecté à {bay['code']} par l'IP du contrôleur {ctrl} ({connected}) : "
-                                 "mettre l'IP d'accès de la baie sur celle du contrôleur A, puis Réessayer")
-            self.log(step, f"contrôleur {ctrl} -> {ips[ctrl]}/{mask}")
-            api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway)
-            done.append(f"{ctrl} {ips[ctrl]}")
-        return f"management {', '.join(done)} posé" if done else ""
+                if ctrl in ("C", "D"):
+                    raise StepFailed(f"IP de management saisie pour le contrôleur {ctrl}, mais {bay['code']} "
+                                     f"n'a pas de port MGMT {ctrl} : vider ce champ dans le projet, puis Réessayer")
+                raise StepFailed(f"Port MGMT du contrôleur {ctrl} introuvable sur {bay['code']}")
+            ports[ctrl] = port.get("IPV4ADDR") or ""
+        todo = [c for c in ips if ports[c] != ips[c]]
+        session = next((c for c in todo if ports[c] == connected), None)
+        changed = []
+        for ctrl in [c for c in todo if c != session] + ([session] if session else []):
+            self.log(step, f"contrôleur {ctrl} : {ports[ctrl] or '–'} -> {ips[ctrl]}/{mask}")
+            try:
+                api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway)
+            except (DoradoAPIError, OSError):
+                if ctrl != session:
+                    raise  # la session coupée par son propre changement est attendue
+            changed.append(f"{ctrl} {ips[ctrl]}")
+        return changed, session
+
+    def _wait_mgmt(self, bay, ip):
+        for _ in range(18):
+            if _port_open(ip):
+                return
+            self._sleep(10)
+        raise StepFailed(f"{bay['code']} ne répond pas sur {ip} après le changement d'IP (route vers le réseau de management ?)")
 
     def step_bay_identify(self, step, bay_id):
         bay = self._bay(bay_id)
@@ -568,14 +581,28 @@ class Deployment:
         # Déjà sur son IP définitive (reprise, ou baie pré-configurée) ?
         for ip in dict.fromkeys([bay["ip"], ips["A"]]):
             if ip != FACTORY_IP and _port_open(ip):
-                with DoradoAPI(ip, bay["user"], bay["password"]) as api:
+                api = DoradoAPI(ip, bay["user"], bay["password"])
+                api.login()
+                try:
                     esn = api.get_system_info()["ID"]
                     if esn != expected:
                         raise StepFailed(f"La baie sur {ip} a l'ESN {esn}, la licence de {bay['code']} est pour {expected}")
-                    extra = self._set_extra_mgmt(step, api, bay, ips, mask, gateway, connected=ip)
+                    changed, session = self._align_mgmt(step, api, bay, ips, mask, gateway, connected=ip)
+                finally:
+                    try:
+                        api.logout()
+                    except Exception:
+                        pass  # session coupée par le changement d'IP de son contrôleur
+                if changed:
+                    # Le portail joint ensuite la baie par l'IP définitive du contrôleur A.
+                    self._wait_mgmt(bay, ips["A"])
+                    with DoradoAPI(ips["A"], bay["user"], bay["password"]) as api:
+                        esn = api.get_system_info()["ID"]
+                    self._set_bay_ip(bay_id, ips["A"])
+                    return f"ESN {esn} (déjà configurée) · management aligné : {', '.join(changed)}"
                 if bay["ip"] != ip:
                     self._set_bay_ip(bay_id, ip)
-                return f"{ip} : ESN {esn} (déjà sur son IP de management)" + (f" · {extra}" if extra else "")
+                return f"{ip} : ESN {esn} (déjà sur son IP de management)"
 
         iface = route_iface(FACTORY_IP)
         macs = helper("discover", FACTORY_IP, iface)["macs"]
@@ -622,12 +649,7 @@ class Deployment:
         finally:
             helper("unpin", FACTORY_IP, iface)
 
-        for _ in range(18):
-            if _port_open(ips["A"]):
-                break
-            self._sleep(10)
-        else:
-            raise StepFailed(f"{bay['code']} ne répond pas sur {ips['A']} après le changement d'IP (route vers le réseau de management ?)")
+        self._wait_mgmt(bay, ips["A"])
         with DoradoAPI(ips["A"], bay["user"], bay["password"]) as api:
             esn = api.get_system_info()["ID"]
         self._set_bay_ip(bay_id, ips["A"])
