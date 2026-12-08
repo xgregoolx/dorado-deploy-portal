@@ -1,5 +1,5 @@
 """
-Client REST pour l'automatisation des baies Huawei OceanStor Dorado V6.
+Client REST pour l'automatisation des baies Huawei OceanStor Dorado.
 
 Couche de base (session, authentification, requêtes génériques) + méthodes
 spécifiques à chaque étape du déploiement décrite dans CLAUDE.md.

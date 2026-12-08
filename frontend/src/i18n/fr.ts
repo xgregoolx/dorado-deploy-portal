@@ -2,7 +2,7 @@
 export const fr = {
   app: {
     name: "Dorado Portal",
-    tagline: "Déploiement OceanStor Dorado V6",
+    tagline: "Déploiement OceanStor Dorado",
     menu: "Menu",
     close: "Fermer",
     theme: { light: "Thème clair", dark: "Thème sombre" },

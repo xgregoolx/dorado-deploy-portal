@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Déploiement Dorado v6</title>
+<title>Déploiement Dorado</title>
 <style>
 :root{
   --bg:#ffffff; --sidebar:#f7f7f5; --text:#37352f; --muted:#787774; --faint:#a5a29a;
@@ -310,7 +310,7 @@ const CHECKLIST = [
 ];
 
 const EXAMPLE = {
-  meta:{client:"Client exemple", project:"Déploiement Dorado v6", engineer:""},
+  meta:{client:"Client exemple", project:"Déploiement Dorado", engineer:""},
   arrays:[{name:"",site:""},{name:"",site:""}],
   ips:[
     {baie:"Baie #1",ctrl:"A",mgmt:"192.168.44.1",quorum:"10.20.44.1",prod1:"192.168.44.11",prod2:"192.168.44.12",repli1:"10.20.44.11",repli2:"10.20.44.12"},
@@ -335,7 +335,7 @@ const EXAMPLE = {
 const STORE_KEY = "dorado-v6-deploy";
 function blankState(){
   return {
-    meta:{client:"", project:"Déploiement Dorado v6", engineer:""},
+    meta:{client:"", project:"Déploiement Dorado", engineer:""},
     settings:{defaultAccess:"balanced", defaultOs:"VMware_ESX", fcAlias:"{host}.P{n}", iscsiAlias:"{host}", groupHg:false, comments:true,
               sections:{hg:true,hosts:true,assoc:true,fc:true,fcadd:true,iscsi:true,iscsiadd:true,verify:false}},
     arrays:[{name:"",site:""},{name:"",site:""}],
@@ -470,7 +470,7 @@ const SECTION_LABELS = {hg:"Création des Host Groups",hosts:"Création des Host
 function fullScript(){
   const g = gen(), s=S.settings, lines=[];
   if(s.comments){
-    lines.push(`# ${S.meta.project||"Déploiement Dorado v6"}${S.meta.client?" - "+S.meta.client:""}`);
+    lines.push(`# ${S.meta.project||"Déploiement Dorado"}${S.meta.client?" - "+S.meta.client:""}`);
     lines.push(`# Généré le ${new Date().toLocaleString("fr-FR")}`);
   }
   for(const k of Object.keys(SECTION_LABELS)){
@@ -525,7 +525,7 @@ PAGES.home = () => {
   const iss = validate(), errs = iss.filter(i=>i.lvl==="err").length;
   const hg = hostGroups().size, ck = checklistProgress();
   const toc = NAV.filter(g=>g.id).map(g=>`<h3>${esc(g.title)}</h3><div class="toc">${g.items.map(i=>`<a href="#/${i.id}"><span>${i.icon}</span><span>${esc(i.title)}</span></a>`).join("")}</div>`).join("");
-  return (IMG.logo?`<img class="hero-logo" src="${IMG.logo}" alt="Logo">`:`<div class="page-icon">📦</div>`)+header("","Configuration Stockage Dorado v6","Guide de préparation et de déploiement OceanStor Dorado v6 — collecte, pré-requis et génération des scripts CLI.")+`
+  return (IMG.logo?`<img class="hero-logo" src="${IMG.logo}" alt="Logo">`:`<div class="page-icon">📦</div>`)+header("","Configuration Stockage Dorado","Guide de préparation et de déploiement OceanStor Dorado — collecte, pré-requis et génération des scripts CLI.")+`
   <div class="props">
     <span class="k">Client</span><input data-bind="meta.client" placeholder="Nom du client…" value="${esc(S.meta.client)}">
     <span class="k">Projet</span><input data-bind="meta.project" value="${esc(S.meta.project)}">
@@ -577,7 +577,7 @@ PAGES.baies = () => {
   ${callout("⏱️",`L'initialisation au démarrage dure <b>15 à 20 minutes</b>.<br>L'activation du service NAS se fait via le menu « Settings » et dure environ <b>30 min</b>.<br><b>⚠ Impact de service sur le déploiement NAS (reboot des contrôleurs).</b>`,"warn")}
 
   <h2>@IPs de configuration</h2>
-  ${fig("chassis","Vue arrière d'une baie Dorado v6 (contrôleurs A et B)")}
+  ${fig("chassis","Vue arrière d'une baie Dorado (contrôleurs A et B)")}
   ${fig("port10ge","Module d'interface 10GE — ports P4 à P7",420)}
   ${dups.length?callout("⚠️",`Adresses IP en double : ${dups.map(d=>`<code>${esc(d)}</code>`).join(", ")}`,"warn"):""}
   <div class="tbl-wrap"><table><thead><tr><th>Baie</th><th>Ctrl</th>${ipCols.map(([,l])=>`<th>${l}</th>`).join("")}<th></th></tr></thead><tbody>
@@ -764,7 +764,7 @@ PAGES.docs = () => header("📚","Documentations & Références","Accès site su
   <h2>Documentations & liens utiles</h2>
   ${links([["Portail Info Center Stockage (accès public)","https://info.support.huawei.com/storage/#/home"],["Portail DME IQ","https://eu.ops-dmeiq.huawei.com/login.html"]])}
   <p class="muted small">L'accès complet DME IQ nécessite la configuration Call Home eService sur les équipements.</p>
-  ${links([["Documentation support Dorado v6","https://support.huawei.com/enterprise/en/centralized-storage/oceanstor-dorado-6000-v6-pid-22784071"]])}
+  ${links([["Documentation support Dorado","https://support.huawei.com/enterprise/en/centralized-storage/oceanstor-dorado-6000-v6-pid-22784071"]])}
   <ul class="small muted"><li>L'accès à certaines ressources nécessite un compte « My Huawei ».</li><li>L'accès aux firmwares et à certains documents nécessite d'avoir enregistré les S/N des équipements.</li><li>Install Guide, MIB, références RestAPI, CLI, etc.</li></ul>
   <div class="imgrow">${fig("docMenu","Catégories de documentation disponibles",260)}</div>
   ${links([["Guide de description du matériel (FR)","https://support.huawei.com/enterprise/fr/doc/EDOC1100216153"],["Guide d'installation rapide (FR)","https://support.huawei.com/enterprise/fr/doc/EDOC1100216147"],["Admin Guide SAN (FR)","https://support.huawei.com/enterprise/fr/doc/EDOC1100216152"],["Admin Guide NAS (FR)","https://support.huawei.com/enterprise/fr/doc/EDOC1100216146"]])}`;
@@ -1103,7 +1103,7 @@ function renderSidebar(){
     return "";
   };
   $("#sidebar").innerHTML = `
-    <div class="ws"><div class="logo">${IMG.logo?`<img src="${IMG.logo}" alt="">`:"D"}</div><div>Dorado v6<small>${esc(S.meta.client||"Déploiement")}</small></div></div>
+    <div class="ws"><div class="logo">${IMG.logo?`<img src="${IMG.logo}" alt="">`:"D"}</div><div>Dorado<small>${esc(S.meta.client||"Déploiement")}</small></div></div>
     <div class="side-search"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="navq" placeholder="Rechercher une page…" value="${esc(UI.q)}"></div>
     <nav class="nav">${NAV.map(g=>{
       const items = g.items.filter(i=>!q || i.title.toLowerCase().includes(q) || (g.title||"").toLowerCase().includes(q));
@@ -1132,7 +1132,7 @@ function render(){
     <button class="btn ghost" data-act="go-script">📜 Script complet</button>`;
   $("#page").innerHTML = page();
   renderSidebar();
-  document.title = (item?item.title+" · ":"")+"Déploiement Dorado v6";
+  document.title = (item?item.title+" · ":"")+"Déploiement Dorado";
   $("#main").scrollTop = scroll;
   if(fk){ const el = document.querySelector(`[data-fk="${CSS.escape(fk)}"]`); if(el){ el.focus(); try{ if(sel && sel[0]!=null) el.setSelectionRange(sel[0],sel[1]); }catch(e){} } }
 }

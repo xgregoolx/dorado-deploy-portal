@@ -1,4 +1,4 @@
-"""Client CLI (SSH, port 22) pour les baies Dorado V6.
+"""Client CLI (SSH, port 22) pour les baies Dorado.
 
 Complément à `dorado_api.py` (REST/DeviceManager, port 8088) : certaines
 opérations n'existent qu'en CLI, ex. `change system restore_factory_setting`.

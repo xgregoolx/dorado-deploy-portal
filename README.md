@@ -1,13 +1,46 @@
-# Portail de déploiement Huawei OceanStor Dorado V6
+# Portail de déploiement Huawei OceanStor Dorado
 
 Portail web (Flask + React) qui automatise la mise en service d'une ou deux baies
-Dorado V6 : pool de stockage, licence, NTP, DNS, interfaces de management,
-interfaces de service (iSCSI, NFS, CIFS, FC), interfaces de réplication, puis
-HyperMetro (compte remote device administrator, remote device, domaine, quorum
-et certificats quorum).
+Huawei OceanStor Dorado **et des switchs de stockage Huawei qui les relient**,
+de la sortie d'usine jusqu'au rapport d'installation.
+
+## Ce que le portail automatise
+
+**Switchs de stockage** (paire Huawei CloudEngine S6730-H, optionnelle) :
+- amorçage jour 0 de chaque switch par le **câble console** : mot de passe,
+  compte du portail, IP de management, SSH et NETCONF ;
+- création des **VLAN** de stockage ;
+- **M-LAG** entre les deux switchs : DFS-group, détection dual-active par le
+  management, peer-link ;
+- **VLAN des ports Dorado** : le câblage est relevé dans la table MAC des
+  switchs, puis chaque port est mis en access dans le VLAN de son réseau
+  (service ou réplication) ;
+- vue de la façade des switchs : état des ports, VLAN, ports du peer-link,
+  rôle M-LAG, port Dorado raccordé et son rôle.
+
+**Baies Dorado** :
+- identification des baies sorties d'usine (même IP 192.168.128.101) par scan
+  ARP et ESN de la licence, puis IP de management définitives ;
+- licence, storage pool, NTP, DNS ;
+- interfaces de service (iSCSI, NFS, CIFS) et de réplication, choix des ports
+  sur la vue arrière ; ports FC (WWPN à transmettre pour le zoning) ;
+- inspection de mise en service (checklist « Site Deployment Quality Inspection »)
+  et rapports HTML ;
+- hosts, initiateurs, LUN et mapping.
+
+**Réplication entre deux baies** :
+- HyperMetro : compte remote device administrator, remote device, domaine
+  HyperMetro, déploiement du quorum (conteneur Docker) et certificats quorum
+  (export, signature, import) ;
+- ou HyperReplication.
+
+Validé en lab sur Dorado 3000 (firmware 6.1.8) et switchs S6730-H
+(YunShan V600R024C10 / V600R025C00). Le firmware Dorado est le même sur
+toute la gamme actuelle.
 
 > Le portail n'a **pas d'authentification** et conserve les mots de passe des
-> baies en clair dans `backups/`. À utiliser sur un poste d'intégration dédié.
+> baies et des switchs en clair dans `backups/`. À utiliser sur un poste
+> d'intégration dédié.
 
 ## Poste d'intégration
 
@@ -22,6 +55,17 @@ Depuis un poste Windows, utiliser :
 - ou une clé USB Ubuntu bootable.
 
 WSL2 est déconseillé (NAT par défaut, accès série USB compliqué).
+
+**Matériel**, si le portail amorce les switchs : un **adaptateur USB-série** et
+le câble console Huawei (RJ45). Il apparaît comme `/dev/ttyUSB0` ; dans une VM,
+le passer à la VM (filtre USB VirtualBox / VMware). Le compte doit pouvoir
+l'ouvrir :
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+(se déconnecter puis se reconnecter pour que le groupe soit pris en compte).
 
 ## Installation
 
@@ -76,6 +120,23 @@ chaque redémarrage :
 ```bash
 sudo ip addr add 192.168.128.10/16 dev <interface>
 ```
+
+### Switchs de stockage
+
+Pour que le portail configure les switchs, choisir **« Switchs Huawei »** dans
+le projet (sinon le réseau est considéré comme géré par le client). À préparer :
+- les deux switchs **en configuration usine**, câblés entre eux pour le
+  peer-link (deux ports recommandés) et sur le réseau de management (MEth0/0/0) ;
+- dans la plage de management du projet, **2 IP de plus** pour les switchs
+  (en plus des 2 IP par baie) ;
+- le compte et le mot de passe que le portail posera sur les switchs ;
+- les VLAN de stockage (section VLANs) et le VLAN de chaque réseau de service
+  et de réplication ; un réseau sans VLAN reste dans le VLAN 1.
+
+Pendant le déroulé, le portail demande de brancher le câble console sur le
+switch 1, puis sur le switch 2. Après l'amorçage, tout passe par le réseau
+(NETCONF sur SSH, port 22). Le préflight signale un mot de passe, un VLAN ou
+un adaptateur console manquant.
 
 ### Serveur quorum (HyperMetro)
 

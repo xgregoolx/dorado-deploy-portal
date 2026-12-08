@@ -1,4 +1,4 @@
-"""Constantes et valeurs par défaut pour l'automatisation Dorado V6."""
+"""Constantes et valeurs par défaut pour l'automatisation Dorado."""
 
 # Adresses de management par défaut à la sortie d'usine (configuration Huawei Dorado)
 DEFAULT_MGMT_IP_CTRL_A = "192.168.128.101"

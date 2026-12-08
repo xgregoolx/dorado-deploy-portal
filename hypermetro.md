@@ -1,4 +1,4 @@
-# Documentation Technique : Automatisation Certificats HyperMetro (Huawei Dorado V6)
+# Documentation Technique : Automatisation Certificats HyperMetro (Huawei Dorado)
 
 ## 1. Contexte et Objectif
 Ce projet remplace un script Bash monolithique de 2000 lignes par une application Web moderne et modulaire (Python/Flask + Tailwind CSS). L'objectif est d'automatiser intégralement la sécurisation des liens d'arbitrage (Quorum) pour une architecture Hyper-Metro sur des baies de stockage Huawei OceanStor Dorado V6, en générant et signant les certificats à la volée via un serveur Quorum conteneurisé (Docker `qsadmin`).

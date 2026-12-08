@@ -165,7 +165,7 @@ def render(insp):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inspection %(sn)s</title><style>%(css)s</style></head><body><main>
 <h1>Rapport d'inspection de mise en service</h1>
-<p class="sub">OceanStor Dorado V6 / OceanStor 6.x : checklist « Site Deployment Quality Inspection » (%(n)d items).</p>
+<p class="sub">OceanStor Dorado (6.x et 7.x) : checklist « Site Deployment Quality Inspection » (%(n)d items).</p>
 <div class="card"><dl class="kv grid">%(kv)s</dl>
 <div class="verdict %(cls)s"><div class="rate">%(rate)d %%</div><div>
 <p><strong>%(vtxt)s</strong></p><p>%(fin)s</p>

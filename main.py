@@ -1,4 +1,4 @@
-"""Point d'entrée du portail d'automatisation Dorado V6.
+"""Point d'entrée du portail d'automatisation Dorado.
 
 Les baies pilotées sont déclarées dans `backups/bays.json` (cf app/bays.py,
 initialisé avec les deux baies du lab) ; chaque appel API du portail précise

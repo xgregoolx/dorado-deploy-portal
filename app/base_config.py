@@ -18,7 +18,7 @@ SECTOR_BYTES = 512
 # que TIER0RAIDLV renvoyé par GET storagepool.
 RAID_LEVELS = {"1": "RAID 10", "2": "RAID 5", "3": "RAID 0", "4": "RAID 1", "5": "RAID 6", "6": "RAID 50",
                "7": "RAID 3", "11": "RAID-TP"}
-# Niveaux proposés à la création (ceux qu'utilise un Dorado V6).
+# Niveaux proposés à la création (ceux qu'utilise un Dorado).
 RAID_CHOICES = [("2", "RAID 5"), ("5", "RAID 6 (défaut Huawei)"), ("11", "RAID-TP")]
 
 DISK_TYPES = {"3": "SSD", "10": "SSD SED", "14": "NVMe SSD", "16": "NVMe SSD SED"}

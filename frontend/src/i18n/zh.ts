@@ -3,7 +3,7 @@ import type { Messages } from "./types";
 export const zh: Messages = {
   app: {
     name: "Dorado 部署门户",
-    tagline: "OceanStor Dorado V6 部署",
+    tagline: "OceanStor Dorado 部署",
     menu: "菜单",
     close: "关闭",
     theme: { light: "浅色主题", dark: "深色主题" },

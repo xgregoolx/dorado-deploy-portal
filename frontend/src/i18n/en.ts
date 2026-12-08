@@ -3,7 +3,7 @@ import type { Messages } from "./types";
 export const en: Messages = {
   app: {
     name: "Dorado Portal",
-    tagline: "OceanStor Dorado V6 deployment",
+    tagline: "OceanStor Dorado deployment",
     menu: "Menu",
     close: "Close",
     theme: { light: "Light theme", dark: "Dark theme" },

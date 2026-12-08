@@ -1,4 +1,4 @@
-"""Inspection de mise en service OceanStor Dorado V6 / OceanStor 6.x, sans SmartKit.
+"""Inspection de mise en service OceanStor Dorado (6.x / 7.x), sans SmartKit.
 
 Usage depuis le portail :
 
