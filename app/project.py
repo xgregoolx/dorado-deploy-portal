@@ -127,6 +127,9 @@ BAY_NETWORK_ROLES = ("iscsi", "nfs", "cifs", "replication")
 NETWORK_MODES = ("range", "fixed")
 # Contrôleurs des LIF : A et B, plus C et D sur les baies à quatre contrôleurs.
 CONTROLLERS = ("A", "B", "C", "D")
+# IP de management : a et b toujours ; c et d seulement si saisies (baies à
+# quatre contrôleurs), jamais prises automatiquement dans la plage.
+MGMT_CONTROLLERS = ("a", "b", "c", "d")
 
 
 def bay_pool_key(role, bay_id):
@@ -263,8 +266,8 @@ class Project:
             bays.append(_empty_bay(len(bays)))
         for b in bays:
             # IP de management imposées par le client (vide : prise dans la plage).
-            b.setdefault("mgmt_ip_a", "")
-            b.setdefault("mgmt_ip_b", "")
+            for c in MGMT_CONTROLLERS:
+                b.setdefault(f"mgmt_ip_{c}", "")
             nets = b.setdefault("networks", {})
             fixed = b.setdefault("fixed_ips", {})
             for role in BAY_NETWORK_ROLES:
@@ -506,7 +509,7 @@ class Project:
                 bay["family"] = src["family"]
             if src.get("password"):
                 bay["password"] = src["password"]
-            for ctrl in ("a", "b"):
+            for ctrl in MGMT_CONTROLLERS:
                 key = f"mgmt_ip_{ctrl}"
                 value = str(src.get(key, bay.get(key, "")) or "").strip()
                 if value:
@@ -550,7 +553,7 @@ class Project:
                     raise ProjectError(f"Plage {role} de {bay['code']} : {len(pools.allocations(key))} IP déjà "
                                        "allouée(s), la plage ne peut pas être retirée")
         fixed = [(f"{b['code']} contrôleur {c.upper()}", b[f"mgmt_ip_{c}"])
-                 for b in data["bays"][: data["bay_count"]] for c in ("a", "b") if b[f"mgmt_ip_{c}"]]
+                 for b in data["bays"][: data["bay_count"]] for c in MGMT_CONTROLLERS if b[f"mgmt_ip_{c}"]]
         fixed += [(f"{b['code']} {role} contrôleur {c}", ip) for b in data["bays"][: data["bay_count"]]
                   for role in BAY_NETWORK_ROLES for c in CONTROLLERS for ip in b["fixed_ips"][role][c]]
         if data["network"] == "huawei":

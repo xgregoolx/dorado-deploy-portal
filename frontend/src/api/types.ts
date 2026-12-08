@@ -53,6 +53,8 @@ export interface ProjectBay {
   /** IP de management imposées pour les contrôleurs A et B ; vide = prise dans la plage. */
   mgmt_ip_a?: string;
   mgmt_ip_b?: string;
+  mgmt_ip_c?: string;
+  mgmt_ip_d?: string;
   fixed_ips?: Partial<Record<BayNetworkRole, Partial<Record<CtrlLetter, string[]>>>>;
 }
 
@@ -164,6 +166,8 @@ export interface ProjectInput {
     family?: DeviceFamily;
     mgmt_ip_a: string;
     mgmt_ip_b: string;
+    mgmt_ip_c: string;
+    mgmt_ip_d: string;
     networks: Record<BayNetworkRole, NetworkInput>;
     fixed_ips: FixedIps;
   }[];

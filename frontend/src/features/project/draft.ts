@@ -73,7 +73,7 @@ export function draftFromProject(p: Project): Draft {
       protocols: [...p.common.protocols],
       networks,
     },
-    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family, mgmt_ip_a: b.mgmt_ip_a ?? "", mgmt_ip_b: b.mgmt_ip_b ?? "", networks: bayNetworks(b.networks), fixed_ips: fixedIps(b.fixed_ips) })),
+    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family, mgmt_ip_a: b.mgmt_ip_a ?? "", mgmt_ip_b: b.mgmt_ip_b ?? "", mgmt_ip_c: b.mgmt_ip_c ?? "", mgmt_ip_d: b.mgmt_ip_d ?? "", networks: bayNetworks(b.networks), fixed_ips: fixedIps(b.fixed_ips) })),
     replication_params: { ...p.replication_params },
   };
 }
@@ -117,6 +117,8 @@ export function toInput(d: Draft): ProjectInput {
       ...(b.family ? { family: b.family } : {}),
       mgmt_ip_a: b.mgmt_ip_a.trim(),
       mgmt_ip_b: b.mgmt_ip_b.trim(),
+      mgmt_ip_c: b.mgmt_ip_c.trim(),
+      mgmt_ip_d: b.mgmt_ip_d.trim(),
       networks: bayNetworks(Object.fromEntries(Object.entries(b.networks).map(([r, n]) => [r, trimNet(n)]))),
       fixed_ips: fixedIps(b.fixed_ips, true),
     })),

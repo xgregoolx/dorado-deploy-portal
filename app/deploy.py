@@ -286,7 +286,7 @@ class Deployment:
         conflit est laissée : l'étape de son équipement le signalera."""
         data = self._data()
         wanted = [(b[f"mgmt_ip_{c}"], f"{b['id']}:ctrl{c.upper()}/MGMT") for b in self.project.active_bays(data)
-                  for c in ("a", "b") if b.get(f"mgmt_ip_{c}")]
+                  for c in ("a", "b", "c", "d") if b.get(f"mgmt_ip_{c}")]
         if data.get("network") == "huawei":
             wanted += [(data["network_params"][f"{sw}_ip"], f"{sw}:MEth0/0/0") for sw in ("sw1", "sw2")
                        if data["network_params"].get(f"{sw}_ip")]
@@ -478,7 +478,8 @@ class Deployment:
 
     # -- baie : identification et management -----------------------------
     def _mgmt_target(self, bay_id):
-        """IP définitives (A, B) de la baie dans le pool de management, masque, passerelle."""
+        """IP définitives de la baie dans le pool de management (A, B, plus C et D
+        si saisies dans le projet), masque, passerelle."""
         pools = IPPoolRegistry(self.project.pool_file)
         mask = (pools.summary().get("management") or {}).get("netmask")
         if not mask:
@@ -486,9 +487,11 @@ class Deployment:
         self._reserve_project_ips(pools)
         ips = {}
         bay = self._bay(bay_id)
-        for ctrl in ("A", "B"):
+        for ctrl in ("A", "B", "C", "D"):
             owner = f"{bay_id}:ctrl{ctrl}/MGMT"
             fixed = bay.get(f"mgmt_ip_{ctrl.lower()}")
+            if ctrl in ("C", "D") and not fixed:
+                continue  # baie à deux contrôleurs, ou C/D laissés tels quels
             if fixed:
                 # IP imposée par le client (projet) : réservée telle quelle.
                 ips[ctrl] = _reserve_fixed(pools, fixed, owner, f"{bay['code']} contrôleur {ctrl}",
@@ -573,7 +576,13 @@ class Deployment:
                         self.log(step, f"{mac} : ESN {esn}" + (f" ({owner['code']}, traitée à son tour)" if owner else " (hors projet)"))
                         continue
                     self.log(step, f"{bay['code']} reconnue : MAC {mac}, ESN {esn}")
-                    for ctrl in ("B", "A"):  # B d'abord : changer A coupe la session
+                    for ctrl in ("C", "D"):
+                        if ctrl in ips and api.get_management_eth_port(ctrl) is None:
+                            raise StepFailed(f"IP de management saisie pour le contrôleur {ctrl}, mais {bay['code']} "
+                                             f"n'a pas de port MGMT {ctrl} : vider ce champ dans le projet, puis Réessayer")
+                    for ctrl in ("D", "C", "B", "A"):  # A en dernier : changer A coupe la session
+                        if ctrl not in ips:
+                            continue
                         self.log(step, f"contrôleur {ctrl} -> {ips[ctrl]}/{mask}")
                         try:
                             api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway)
@@ -600,7 +609,7 @@ class Deployment:
         with DoradoAPI(ips["A"], bay["user"], bay["password"]) as api:
             esn = api.get_system_info()["ID"]
         self._set_bay_ip(bay_id, ips["A"])
-        return f"ESN {esn} · management A {ips['A']}, B {ips['B']}"
+        return f"ESN {esn} · management " + ", ".join(f"{c} {ip}" for c, ip in ips.items())
 
     # -- baie : configuration de base ------------------------------------
     def _api(self, bay_id):

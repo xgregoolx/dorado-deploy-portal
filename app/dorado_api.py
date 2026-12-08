@@ -367,7 +367,7 @@ class DoradoAPI:
         return self._request("get", "role")
 
     def get_management_eth_port(self, controller):
-        """controller: 'A' ou 'B'. Retourne l'eth_port NAME=MGMT du contrôleur."""
+        """controller: 'A' à 'D'. Retourne l'eth_port NAME=MGMT du contrôleur (None s'il n'existe pas)."""
         for p in self.get_eth_ports():
             if p.get("NAME") == "MGMT" and p.get("LOCATION") == f"CTE0.{controller}.MGMT":
                 return p

@@ -263,7 +263,7 @@ def _check_bay_mgmt_ips(checks, data, bays, pools):
     _check_fixed_mgmt(checks, data, pools, [
         (f"bay.{b['id']}.mgmt_{c}", f"{b.get('code') or b['id']} contrôleur {c.upper()}", b.get(f"mgmt_ip_{c}"),
          f"{b['id']}:ctrl{c.upper()}/MGMT", "bays", "imposée dans le projet")
-        for b in bays for c in ("a", "b") if b.get(f"mgmt_ip_{c}")])
+        for b in bays for c in ("a", "b", "c", "d") if b.get(f"mgmt_ip_{c}")])
 
 
 def _check_fixed_mgmt(checks, data, pools, items):
