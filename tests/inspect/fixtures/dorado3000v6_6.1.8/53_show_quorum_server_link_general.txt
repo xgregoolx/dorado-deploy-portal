@@ -1,0 +1,8 @@
+#show quorum_server_link general
+
+  Link ID  Link Status  Local Controller  Local Port      Server Id  
+  -------  -----------  ----------------  --------------  ---------  
+  0        Link Up      0A                CTE0.A.MGMT.V4  0          
+  256      Link Up      0B                CTE0.B.MGMT.V4  0          
+#exit
+Are you sure to exit?(y/n): 

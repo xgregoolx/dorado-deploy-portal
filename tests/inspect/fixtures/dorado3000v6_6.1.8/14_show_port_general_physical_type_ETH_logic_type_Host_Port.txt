@@ -1,0 +1,31 @@
+#show port general physical_type=ETH logic_type=Host_Port
+---------------  Host Port:----------------
+
+  ID              Health Status  Running Status  Type       IPv4 Address  IPv6 Address  MAC                Role         Working Rate(Mbps)  Enabled  Max Speed(Mbps)  Number Of Initiators  
+  --------------  -------------  --------------  ---------  ------------  ------------  -----------------  -----------  ------------------  -------  ---------------  --------------------  
+  CTE0.A.IOM0.P0  Normal         Link Down       Host Port  --            --            dc:ef:80:55:eb:62  INI and TGT  --                  Yes      10000            0                     
+  CTE0.A.IOM0.P1  Normal         Link Up         Host Port  --            --            dc:ef:80:55:eb:63  INI and TGT  10000               Yes      10000            0                     
+  CTE0.A.IOM0.P2  Normal         Link Down       Host Port  --            --            dc:ef:80:55:eb:64  INI and TGT  --                  Yes      10000            0                     
+  CTE0.A.IOM0.P3  Normal         Link Down       Host Port  --            --            dc:ef:80:55:eb:65  INI and TGT  --                  Yes      10000            0                     
+  CTE0.A.P0       Normal         Link Down       Host Port  --            --            c0:bc:9a:79:9a:40  INI and TGT  --                  Yes      1000             0                     
+  CTE0.A.P1       Normal         Link Down       Host Port  --            --            c0:bc:9a:79:9a:3f  INI and TGT  --                  Yes      1000             0                     
+  CTE0.A.P2       Normal         Link Down       Host Port  --            --            c0:bc:9a:79:9a:45  INI and TGT  --                  Yes      1000             0                     
+  CTE0.A.P3       Normal         Link Down       Host Port  --            --            c0:bc:9a:79:9a:46  INI and TGT  --                  Yes      1000             0                     
+  CTE0.A.P4       Normal         Link Up         Host Port  --            --            c0:bc:9a:79:9a:44  INI and TGT  10000               Yes      10000            0                     
+  CTE0.A.P5       Normal         Link Up         Host Port  --            --            c0:bc:9a:79:9a:43  INI and TGT  10000               Yes      10000            0                     
+  CTE0.A.P6       Normal         Link Down       Host Port  --            --            c0:bc:9a:79:9a:42  INI and TGT  --                  Yes      10000            0                     
+  CTE0.A.P7       Normal         Link Down       Host Port  --            --            c0:bc:9a:79:9a:41  INI and TGT  --                  Yes      10000            0                     
+  CTE0.B.IOM0.P0  Normal         Link Down       Host Port  --            --            dc:ef:80:57:f2:74  INI and TGT  --                  Yes      10000            0                     
+  CTE0.B.IOM0.P1  Normal         Link Down       Host Port  --            --            dc:ef:80:57:f2:75  INI and TGT  --                  Yes      10000            0                     
+  CTE0.B.IOM0.P2  Normal         Link Up         Host Port  --            --            dc:ef:80:57:f2:76  INI and TGT  10000               Yes      10000            0                     
+  CTE0.B.IOM0.P3  Normal         Link Down       Host Port  --            --            dc:ef:80:57:f2:77  INI and TGT  --                  Yes      10000            0                     
+  CTE0.B.P0       Normal         Link Down       Host Port  --            --            94:b2:71:0c:a6:32  INI and TGT  --                  Yes      1000             0                     
+  CTE0.B.P1       Normal         Link Down       Host Port  --            --            94:b2:71:0c:a6:31  INI and TGT  --                  Yes      1000             0                     
+  CTE0.B.P2       Normal         Link Down       Host Port  --            --            94:b2:71:0c:a6:37  INI and TGT  --                  Yes      1000             0                     
+  CTE0.B.P3       Normal         Link Down       Host Port  --            --            94:b2:71:0c:a6:38  INI and TGT  --                  Yes      1000             0                     
+  CTE0.B.P4       Normal         Link Up         Host Port  --            --            94:b2:71:0c:a6:36  INI and TGT  10000               Yes      10000            0                     
+  CTE0.B.P5       Normal         Link Up         Host Port  --            --            94:b2:71:0c:a6:35  INI and TGT  10000               Yes      10000            0                     
+  CTE0.B.P6       Normal         Link Down       Host Port  --            --            94:b2:71:0c:a6:34  INI and TGT  --                  Yes      10000            0                     
+  CTE0.B.P7       Normal         Link Down       Host Port  --            --            94:b2:71:0c:a6:33  INI and TGT  --                  Yes      10000            0                     
+#exit
+Are you sure to exit?(y/n): 

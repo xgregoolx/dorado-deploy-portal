@@ -1,0 +1,16 @@
+#show disk general |filterColumn include columnList=ID,Manufacturer,Model,Firmware\sVersion,Serial\sNumber
+
+  ID       Model             Firmware Version  Manufacturer  Serial Number         
+  -------  ----------------  ----------------  ------------  --------------------  
+  CTE0.0   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001746  
+  CTE0.1   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001144  
+  CTE0.2   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSMC005919  
+  CTE0.3   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSMC005914  
+  CTE0.4   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001159  
+  CTE0.5   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001148  
+  CTE0.6   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001137  
+  CTE0.7   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001713  
+  CTE0.8   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001706  
+  CTE0.9   HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001709  
+  CTE0.10  HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001887  
+  CTE0.11  HSSD-D7894DL3T8N  6222              HUAWEI        2102313HBLFSN1001640  

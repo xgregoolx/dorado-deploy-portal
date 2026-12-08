@@ -1,0 +1,3 @@
+#show service ndmp_connection
+Error: The command is incorrect.
+Suggestion: Collect related information and contact technical support engineers.

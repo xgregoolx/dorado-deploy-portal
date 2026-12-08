@@ -1,0 +1,16 @@
+#show disk general
+
+  ID       Health Status  Running Status  Type      Capacity  Role         Disk Domain ID  Speed(RPM)  Health Mark  Bar Code              Item      AutoLock State  Key Expiration Time  Manufacture Capacity  
+  -------  -------------  --------------  --------  --------  -----------  --------------  ----------  -----------  --------------------  --------  --------------  -------------------  --------------------  
+  CTE0.0   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100039  02354CJG  OFF             --                   3.840TB               
+  CTE0.1   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100072  02354CJG  OFF             --                   3.840TB               
+  CTE0.2   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100047  02354CJG  OFF             --                   3.840TB               
+  CTE0.3   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100045  02354CJG  OFF             --                   3.840TB               
+  CTE0.4   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100075  02354CJG  OFF             --                   3.840TB               
+  CTE0.5   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100071  02354CJG  OFF             --                   3.840TB               
+  CTE0.6   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100064  02354CJG  OFF             --                   3.840TB               
+  CTE0.7   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100029  02354CJG  OFF             --                   3.840TB               
+  CTE0.8   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100031  02354CJG  OFF             --                   3.840TB               
+  CTE0.9   Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100036  02354CJG  OFF             --                   3.840TB               
+  CTE0.10  Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100035  02354CJG  OFF             --                   3.840TB               
+  CTE0.11  Normal         Online          NVMe SSD   3.492TB  Member Disk  0               --          --           2102354CJG10N4100030  02354CJG  OFF             --                   3.840TB               

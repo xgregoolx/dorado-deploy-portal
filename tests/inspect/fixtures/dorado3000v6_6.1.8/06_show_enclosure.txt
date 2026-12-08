@@ -1,0 +1,7 @@
+#show enclosure
+
+  ID    Logic Type  Health Status  Running Status  Type                                                        Temperature(Celsius)  
+  ----  ----------  -------------  --------------  ----------------------------------------------------------  --------------------  
+  CTE0  Engine      Normal         Online          2U 2-controller 25-slot 2.5-inch NVMe controller enclosure  19                    
+#exit
+Are you sure to exit?(y/n): 

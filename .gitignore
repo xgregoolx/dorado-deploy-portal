@@ -1,0 +1,32 @@
+# Liste blanche : tout est ignoré à la racine, sauf ce qui est explicitement
+# ré-inclus. Le dossier contient aussi le venv de dev, des binaires Huawei,
+# des captures HAR, des licences et des sauvegardes avec mots de passe.
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/main.py
+!/hypermetro.md
+!/Dorado_v6_Deploiement.html
+!/app/
+!/frontend/
+!/quorum_docker/
+!/tests/
+
+# Python
+__pycache__/
+*.pyc
+
+# Frontend : sources + build (dist/ versionné : Node non requis chez l'intégrateur)
+frontend/node_modules/
+frontend/*.tsbuildinfo
+
+# Quorum : binaire Huawei, état du conteneur, certificats générés
+quorum_docker/*.deb
+quorum_docker/data/
+quorum_docker/certs/
+
+# Données d'exécution (créées par le portail dans backups/ : non versionnées)
+backups/
+*.har
+*.dat

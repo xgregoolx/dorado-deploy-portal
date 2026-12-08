@@ -1,0 +1,5 @@
+#show enclosure|filterColumn include columnList=ID,SN
+
+  ID    SN                    
+  ----  --------------------  
+  CTE0  2102353YTFTUN5910003  

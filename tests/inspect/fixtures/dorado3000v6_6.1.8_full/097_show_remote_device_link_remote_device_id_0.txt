@@ -1,0 +1,23 @@
+#show remote_device link remote_device_id=0
+FC Link:
+IP Link:
+
+  ID     Health Status  Running Status  Local Controller  Remote Device Type  In Remote Device  Remote Device ID  Local IP     Remote Device Name  Remote Device WWN  Remote Controller  Remote IP    
+  -----  -------------  --------------  ----------------  ------------------  ----------------  ----------------  -----------  ------------------  -----------------  -----------------  -----------  
+  0      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.1  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.2  
+  1      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.3  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.8  
+  2      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.3  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.6  
+  3      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.3  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.4  
+  4      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.3  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.2  
+  5      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.1  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.8  
+  6      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.1  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.6  
+  7      Normal         Link Up         0A                Replication         Yes               0                 192.168.1.1  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.4  
+  65536  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.7  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.8  
+  65537  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.7  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.6  
+  65538  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.7  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.4  
+  65539  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.7  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.2  
+  65540  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.5  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.8  
+  65541  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.5  Huawei.Storage      2100c40d964ca3f4   0B                 192.168.1.6  
+  65542  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.5  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.4  
+  65543  Normal         Link Up         0B                Replication         Yes               0                 192.168.1.5  Huawei.Storage      2100c40d964ca3f4   0A                 192.168.1.2  
+iSCSI Link:

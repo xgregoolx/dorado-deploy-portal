@@ -1,0 +1,3 @@
+#show port general physical_type=RDMA
+Command executed successfully.
+No matching records.

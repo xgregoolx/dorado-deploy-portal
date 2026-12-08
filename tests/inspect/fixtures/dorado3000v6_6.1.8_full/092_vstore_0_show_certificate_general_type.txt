@@ -1,0 +1,4 @@
+#[vstore 0] show certificate general type=
+                                                    ^
+[type=?]            Certificate type. Possible values are: 1:"domain_authentication": domain authentication. 2:"file_service_domain_authentication": file service domain authentication.
+type=domain_authentication                 type=file_service_domain_authentication    

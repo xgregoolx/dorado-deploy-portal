@@ -1,0 +1,3 @@
+#show remote_lun path_status path_priority=unavailable
+Command executed successfully.
+No matching records.

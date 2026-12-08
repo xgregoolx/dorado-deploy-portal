@@ -1,0 +1,5 @@
+#show remote_replication general
+Command executed successfully.
+No matching records.
+#exit
+Are you sure to exit?(y/n): 

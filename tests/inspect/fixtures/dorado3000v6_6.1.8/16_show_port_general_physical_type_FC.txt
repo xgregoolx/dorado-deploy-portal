@@ -1,0 +1,14 @@
+#show port general physical_type=FC
+
+  ID              Health Status  Running Status  Type       Working Rate(Mbps)  WWN               Role         Working Mode  Configured Mode  Enabled  Max Speed(Mbps)  Number Of Initiators  Protocol  
+  --------------  -------------  --------------  ---------  ------------------  ----------------  -----------  ------------  ---------------  -------  ---------------  --------------------  --------  
+  CTE0.A.IOM1.P0  Normal         Link Down       Host Port  --                  2008c40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+  CTE0.A.IOM1.P1  Normal         Link Down       Host Port  --                  2009c40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+  CTE0.A.IOM1.P2  Normal         Link Down       Host Port  --                  200ac40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+  CTE0.A.IOM1.P3  Normal         Link Down       Host Port  --                  200bc40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+  CTE0.B.IOM1.P0  Normal         Link Down       Host Port  --                  2018c40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+  CTE0.B.IOM1.P1  Normal         Link Down       Host Port  --                  2019c40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+  CTE0.B.IOM1.P2  Normal         Link Down       Host Port  --                  201ac40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+  CTE0.B.IOM1.P3  Normal         Link Down       Host Port  --                  201bc40d964ca40f  INI and TGT  --            Auto-Adapt       Yes      16000            0                     FC-SCSI   
+#exit
+Are you sure to exit?(y/n): 

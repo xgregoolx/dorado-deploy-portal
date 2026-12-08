@@ -1,0 +1,5 @@
+#show storage_pool general
+
+  ID  Name            Disk Domain ID  Health Status  Running Status  Total Capacity  Free Capacity  Usage Type  Reclaim Subscribed Capacity  
+  --  --------------  --------------  -------------  --------------  --------------  -------------  ----------  ---------------------------  
+  0   StoragePool001  0               Normal         Online                28.163TB       28.163TB  --                               0.000B  

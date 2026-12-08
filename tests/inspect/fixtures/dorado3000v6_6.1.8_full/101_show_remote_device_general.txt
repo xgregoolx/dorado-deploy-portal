@@ -1,0 +1,5 @@
+#show remote_device general
+
+  ID  Name            Health Status  Running Status  WWN               SN                    Device Type  Remote Device Type  Remote Port Group ID  Local Port Group ID  IP Link Number  Protocol Type  Rmtd Device Type  
+  --  --------------  -------------  --------------  ----------------  --------------------  -----------  ------------------  --------------------  -------------------  --------------  -------------  ----------------  
+  0   Huawei.Storage  Normal         Link Up         2100c40d964ca3f4  2102353YTFTUN5910004  Replication  --                  0                     2                    16              --             --                

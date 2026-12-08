@@ -1,0 +1,815 @@
+{
+ "source": "SmartKit V3V300R003C00 checklist_V6R3C00/Dorado_V6_bureau_checklist.xml",
+ "items": [
+  {
+   "id": "hardware_controller",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les contrôleurs : Health Status = Normal ET Running Status = Online.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_enclosure",
+   "category": "hardware",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les boîtiers : Health Status = Normal ET Running Status = Online.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_power_supply",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Toutes les alimentations : Health Status = Normal ET Running Status = Online.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_bbu",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Toutes les BBU présentes : Health = Normal ET Running ∈ {Online, Charging, Discharging}.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_fan",
+   "category": "hardware",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les ventilateurs : Health = Normal ET Running = Running.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_disk",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les disques (`show disk general`) : Health = Normal ET Running = Online.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_cli_disk_fw_version",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "ÉCHEC si un modèle de disque connu est sous le firmware minimum (table dans le script : LT1800RO/LT0900RO < H507, MG06ACA* < 080D, ST600MM0009 < N0F5, …).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_optical_module",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les modules optiques présents : Health = Normal (aucun module = OK).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_interface_module",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Toutes les cartes d'interface : Health = Normal ET Running = Running.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_cpu_usage",
+   "category": "hardware",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Charge CPU de chaque contrôleur ≤ 80 %.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_port_fc",
+   "category": "hardware",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Ports FC : Health = Normal ; si Link Up, vitesse ∈ {2,4,8,16,32,64} Gb/s (une relance si la vitesse vaut `--`). Aucun port = OK.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_port_sas",
+   "category": "hardware",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Ports SAS : Health = Normal ; si Link Up (hors EXP), câblage symétrique ET vitesse ∈ {6, 12} Gb/s.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_port_iscsi",
+   "category": "hardware",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Ports ETH hôte : Health = Normal ; si Link Up, vitesse ∈ {10M,100M,1G,10G,25G,40G,100G}.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_port_management",
+   "category": "hardware",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Ports de management : Health = Normal ET Link Up à 100 Mb/s ou 1 Gb/s.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_rdma_port",
+   "category": "hardware",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Ports RDMA : Health = Normal ; si Link Up, vitesse ∈ {10M … 200G} (liste dans le script).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_port_bit_error",
+   "category": "hardware",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "`show port bit_error` lancé deux fois : ÉCHEC si un compteur d'erreurs (sauf Frame Length Errors) augmente entre les deux.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_disk_usage_ratio",
+   "category": "hardware",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Taux d'usure/utilisation des disques via CLI (ou `upd diskusagecheck` en repli). Selon le seuil : AVERTISSEMENT ou ÉCHEC.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hardware_smart_enclosure_num",
+   "category": "hardware",
+   "risk": "high",
+   "version_regex": "6.0.0.*|6.0.1.*",
+   "tags": null,
+   "criterion_fr": "6.0.0/6.0.1 uniquement. Nombre de boîtiers de disques « smart » en cascade ≤ maximum supporté (≤ 4 contrôleurs). Sinon NOSUPPORT.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_member_disk_num_dorado_v6",
+   "category": "software",
+   "risk": "low",
+   "version_regex": "6.0.*",
+   "tags": null,
+   "criterion_fr": "6.0.x : OK si version > 6.0.1.SPH2 ; sinon disques par domaine (+ ajouts) ≤ 400.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_version_patch_recommend_bureau",
+   "category": "software",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Concerne seulement V3/V5/Dorado V3 → hors périmètre en V6 (OK). Sinon AVERTISSEMENT si sous la version recommandée.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_version_system",
+   "category": "software",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Software Version présente et identique sur tous les contrôleurs (`show version all`).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_version_hotpatch",
+   "category": "software",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Version de hotpatch identique sur tous les contrôleurs (`show upgrade package`).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_pool_Dorado_V3",
+   "category": "software",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les pools : Health = Normal ET Running = Online (aucun pool = OK).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_lun",
+   "category": "software",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Aucun LUN en état anormal dans `show lun general`.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_host_multipathing",
+   "category": "software",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Aucune alarme multipath hôte (IDs d'alarme précis dans le script) dans `show alarm`.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_hotspare_capacity",
+   "category": "software",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Par domaine de disques : Used Hot Spare Capacity = 0, OU tous les disques du domaine Normal/Online.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_HotPatchVersion_bureau",
+   "category": "software",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Hotpatch installé ≥ hotpatch recommandé pour la version (table dans le script/config). Sinon AVERTISSEMENT (« optimisation conseillée »).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_remote_lun_single_link",
+   "category": "software",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Chaque LUN distant / baie hétérogène a des chemins redondants sur ≥ 2 contrôleurs.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_engine_disk_num",
+   "category": "software",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "OK si un domaine de disques existe déjà ; sinon ≥ 8 disques Normal par moteur.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_dsm_partition_status_Dorado_V6",
+   "category": "software",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "`show dsm partition_status` : toutes les partitions = Normal.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_3rdmultipath_hyper_metro_config_Dorado_V6_bureau",
+   "category": "software",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Si des paires HyperMetro existent : multipath tiers des hôtes correctement configuré. En mise en service : AVERTISSEMENT au lieu d'ÉCHEC.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_force_write_back_switch",
+   "category": "software",
+   "risk": "low",
+   "version_regex": "6.0.0.*",
+   "tags": null,
+   "criterion_fr": "[DEV] 6.0.0 : ÉCHEC si State = force_writeback.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "software_cache_water",
+   "category": "software",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "[REST] Niveau de cache par contrôleur (stats de perf) : > 80 % = ÉCHEC, > 60 % = AVERTISSEMENT. Mode pass-through = NOSUPPORT.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_disk_domain_change_dedup_mode",
+   "category": "software",
+   "risk": "med",
+   "version_regex": "6.0.RC1",
+   "tags": null,
+   "criterion_fr": "6.0.RC1 : ÉCHEC si l'événement 0x200F010A00CF est présent.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_filesystem",
+   "category": "software",
+   "risk": "med",
+   "version_regex": "6.[^0].*",
+   "tags": null,
+   "criterion_fr": "6.1+ : tous les systèmes de fichiers Health = Normal (aucun FS = OK).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_NasRedundantLinkCheck_V6_1",
+   "category": "software",
+   "risk": "med",
+   "version_regex": "6.[^0].*",
+   "tags": null,
+   "criterion_fr": "[DEV] 6.1+ : chaque port logique NAS a un failover group avec des membres redondants (bond/eth/vlan) sur plusieurs contrôleurs.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "software_net_check_bond_mtu",
+   "category": "software",
+   "risk": "med",
+   "version_regex": "6.0.*|6.1.RC1",
+   "tags": null,
+   "criterion_fr": "6.0.x/6.1.RC1 : ÉCHEC si un bond Link Up a un MTU ≠ 1500 (versions concernées listées).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_eam_check_cable",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.*",
+   "tags": null,
+   "criterion_fr": "[DEV] 6.x : `eam cablecheck -devm` puis `eam showcablecheck -devm` : ÉCHEC si un câblage viole les règles.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "software_check_ip_conflict_with_scaleout",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.0.*|6.0.1.*|6.1.RC1.*",
+   "tags": null,
+   "criterion_fr": "6.0.0/6.0.1/6.1.RC1 : aucune IP de port/port logique dans les plages du réseau scale-out interne.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_check_dr_star_version",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.0.*",
+   "tags": null,
+   "criterion_fr": "6.0.0 : ÉCHEC si un DR Star (3DC en anneau) est configuré.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_domain_config_check",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.1.*",
+   "tags": null,
+   "criterion_fr": "6.0.1 (versions à risque) : domaines multi-moteurs, nombre de disques par moteur ≤ (25 + spare) × 2, contraintes sur les boîtiers smart.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_cli_lun_capacity_check",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.1.*",
+   "tags": null,
+   "criterion_fr": "6.0.1 < SPH5 : ÉCHEC si un LUN ≥ 31,875 To.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_cross_intf_bonding_ipv",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.0.*|6.0.1.*|6.0.RC1",
+   "tags": null,
+   "criterion_fr": "6.0.x à risque : aucun bond inter-cartes portant de l'IPv6 sur un port hôte / port logique / failover group.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_nic_bond_mode_sph6",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.1.*",
+   "tags": null,
+   "criterion_fr": "6.0.1 < SPH6, modèles haut de gamme : ÉCHEC si des bonds existent.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_daemon_process",
+   "category": "software",
+   "risk": "low",
+   "version_regex": "6.0.*|6.1.[0-7].*",
+   "tags": null,
+   "criterion_fr": "[DEV] 6.0.x–6.1.7 : `minisystem` puis `ps -C daemon` sur chaque contrôleur : le processus daemon doit exister.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "software_memory_leakage",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.1.0",
+   "tags": null,
+   "criterion_fr": "6.1.0, modèles à risque avec interface SAS haute densité : ÉCHEC si hotpatch < version cible.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_controller_link_redundant",
+   "category": "software",
+   "risk": "low",
+   "version_regex": "6.1.[2-9].*|6.[2-9].*",
+   "tags": null,
+   "criterion_fr": "[DEV] 6.1.2+ : `eam lhacheckallnode -devm` : ÉCHEC si un nœud renvoie CheckResult = nok.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "software_container_status",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.1.[2-9].*|6.[2-9].*",
+   "tags": null,
+   "criterion_fr": "[RD] 6.1.2+ : pods Kubernetes (dans running_data) en état Running ou Completed.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_rep_vstore_pair",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.1.[2-9].*|6.[2-9].*|V7.*",
+   "tags": null,
+   "criterion_fr": "6.1.2+ : paires vStore de réplication cohérentes avec les FS/paires HyperMetro FS.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_nas_pair_status",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.1.[2-9].*|6.[2-9].*|V7.*",
+   "tags": null,
+   "criterion_fr": "6.1.2+ : domaines HyperMetro NAS, quorum server et liens de quorum normaux.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_storagepool_param",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.0.*|6.0.1.*|6.0.RC1|6.1.RC1|6.1.RC2",
+   "tags": null,
+   "criterion_fr": "6.0.x/6.1.RC : paramètres des pools du domaine 0 conformes (versions/patchs à risque).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "software_disk_domain_total_disk_num",
+   "category": "software",
+   "risk": "high",
+   "version_regex": "6.0.0.*|6.0.RC1",
+   "tags": null,
+   "criterion_fr": "6.0.0/6.0.RC1 : disques membres par domaine ≤ 256.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_license",
+   "category": "service",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Pas de licence temporaire : si Left Day(s) existe, il doit être ≥ 1825.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_snapshot",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les snapshots : Health = Normal.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_remote_replication",
+   "category": "service",
+   "risk": "high",
+   "version_regex": "6.0.*",
+   "tags": null,
+   "criterion_fr": "6.0.x : toutes les réplications distantes Health = Normal.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_remote_replication_v6_1",
+   "category": "service",
+   "risk": "high",
+   "version_regex": "6.[^0].*",
+   "tags": null,
+   "criterion_fr": "6.1+ : `show remote_replication unified` : Health = Normal.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_consistency_group",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les groupes de cohérence : Health = Normal.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_heterogeneous_array_link",
+   "category": "service",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Liens vers des baies hétérogènes : Health = Normal.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_remote_lun",
+   "category": "service",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "[DEV] Aucun LUN distant avec Health ≠ Normal.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "service_remote_lun_path",
+   "category": "service",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Aucun chemin de LUN distant en registration_failed ou unavailable.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_remote_lun_single_link",
+   "category": "service",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "[DEV] Aucun LUN distant avec Is Single Link = Yes.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "service_remote_device_link",
+   "category": "service",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Tous les liens vers des baies distantes : Health = Normal.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_hypermetro",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "HyperMetro SAN : liens de quorum Link Up, quorum server Online, domaine Normal, paires/CG Normal + Link Up + Running ∈ {Normal, Synchronizing, Paused}. Sur 6.1.8, `show hyper_metro_vstore_pair` n'existe pas (Error: The command is incorrect). En TTY, la CLI affiche `^`, hasCliExecPrivilege renvoie faux et le sous-check retourne True : pas de blocage.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_pool_capacity_for_smartMigration_DoradoV3",
+   "category": "service",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Si une migration de LUN existe : chaque pool concerné a > 1 % d'espace libre.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_pool_capacity_for_hypermetro_DoradoV3",
+   "category": "service",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Si HyperMetro est configuré : chaque pool a > 1 % d'espace libre.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_pool_capacity_for_Sync_HyperReplication_DoradoV3",
+   "category": "service",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Si une réplication synchrone existe : chaque pool concerné a > 1 % d'espace libre.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_hypermetro_quorum_link",
+   "category": "service",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "HyperMetro : quorum tiers configuré (sinon AVERTISSEMENT) avec au moins un lien par contrôleur.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_cli_cert_expire_check",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Certificats (tous vStores) : expiration < 180 j = ÉCHEC, 180–365 j = AVERTISSEMENT.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_hypermetro_remote_replication_link_doradov6",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Liens vers la baie distante HyperMetro : ≥ 2 liens normaux, sur les deux plans (haut et bas).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_fc_fastwrite_check",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "HyperMetro longue distance : FastWrite activé sur les liens FC/iSCSI concernés, sinon AVERTISSEMENT.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_lun_migration",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Aucune migration de LUN en Running Status = Fault.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_cachePartitionFaultPage",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "[DEV] `show cache blocked_page` sur chaque contrôleur : Blocked Counter = 0.",
+   "needs_developer_mode": true
+  },
+  {
+   "id": "service_value_added_create_time",
+   "category": "service",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "6.0.0 mis à jour depuis 6.0.RC1 : vérifie la date de création des services à valeur ajoutée (types 15361/263/253) par rapport à l'upgrade.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_lower_limits_of_QoS_policies",
+   "category": "service",
+   "risk": "high",
+   "version_regex": "6.0.0.*",
+   "tags": null,
+   "criterion_fr": "6.0.0 : politiques SmartQoS sans limite basse dans les versions à risque.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_check_if_create_rep_in",
+   "category": "service",
+   "risk": "high",
+   "version_regex": "6.0.0.*",
+   "tags": null,
+   "criterion_fr": "6.0.0 < SPH3 : ÉCHEC si les licences HyperMetro (63) et HyperReplication (24) sont toutes deux présentes.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hypermetro_host_nmp_hyprMtr_lun_info_bureau",
+   "category": "hypermetro",
+   "risk": "high",
+   "version_regex": null,
+   "tags": "NO_OEMOUT",
+   "criterion_fr": "LUNs HyperMetro vus par le NMP (multipath natif) des hôtes : AVERTISSEMENT en mise en service.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hypermetro_hc_ver_cpu_consistency_doradoV6",
+   "category": "hypermetro",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "HyperMetro : même version/hotpatch et même configuration de contrôleurs des deux côtés.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hypermetro_quorum_consistence_bureau",
+   "category": "hypermetro",
+   "risk": "high",
+   "version_regex": "6.1.[2-9].*|6.[2-9].*|V7.*",
+   "tags": null,
+   "criterion_fr": "6.1.2+ : configuration du quorum server identique des deux côtés HyperMetro.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hypermetro_fs_info_consistency_for_nas",
+   "category": "hypermetro",
+   "risk": "high",
+   "version_regex": "6.1.[2-9].*|6.[2-9].*|V7.*",
+   "tags": null,
+   "criterion_fr": "6.1.2+ : FS HyperMetro NAS cohérents entre les deux baies (sinon ÉCHEC, ou AVERTISSEMENT en mise en service).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hypermetro_arbnetwork_config_doradov6",
+   "category": "hypermetro",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Réseau d'arbitrage : liens de quorum des deux côtés (un seul côté = ÉCHEC, aucun = AVERTISSEMENT), Link Up, sous-réseaux différents.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "hypermetro_lun_configuration_doradov6",
+   "category": "hypermetro",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "HyperMetro : Work Controller identique des deux côtés ; ÉCHEC si un LUN External n'est pas sur une baie Huawei.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "alarm_critical",
+   "category": "alarm",
+   "risk": "high",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Aucune alarme Critical (`show alarm level=critical`).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "alarm_major",
+   "category": "alarm",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Aucune alarme Major.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "alarm_warning",
+   "category": "alarm",
+   "risk": "low",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Aucune alarme Warning.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "alarm_isUserDelUrgAlarm_bureau",
+   "category": "alarm",
+   "risk": "med",
+   "version_regex": null,
+   "tags": null,
+   "criterion_fr": "Événements Major/Critical acquittés manuellement par un utilisateur : AVERTISSEMENT en mise en service.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_pod_container_alarm_info_cloudbackup",
+   "category": "alarm",
+   "risk": "med",
+   "version_regex": "6\\.1\\.[3-9].*|V700R001C[0-2][0-1].*",
+   "tags": null,
+   "criterion_fr": "[REST] Fonction de protection des données uniquement (6.1.3+) : alarmes des conteneurs (`inspections/alarms`). Sinon NOSUPPORT.",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_pod_container_status_cloudbackup",
+   "category": "dataProtect",
+   "risk": "high",
+   "version_regex": "6\\.1\\.[3-9].*|V700R001C[0-2][0-1].*",
+   "tags": null,
+   "criterion_fr": "[REST] Idem : état des pods (`infra/inspect/service/status`).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_pod_container_config_status_cloudbackup",
+   "category": "dataProtect",
+   "risk": "high",
+   "version_regex": "6\\.1\\.[3-9].*|V700R001C[0-2][0-1].*",
+   "tags": null,
+   "criterion_fr": "[REST] Idem : état de la configuration (`infra/inspect/config/status`).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "service_pod_container_resource_status_cloudbackup",
+   "category": "dataProtect",
+   "risk": "high",
+   "version_regex": "6\\.1\\.[3-9].*|V700R001C[0-2][0-1].*",
+   "tags": null,
+   "criterion_fr": "[REST] Idem : CPU/mémoire/disque (`infra/inspect/resource/status`).",
+   "needs_developer_mode": false
+  },
+  {
+   "id": "bureau_manulycheck",
+   "category": "bureau",
+   "risk": "low",
+   "version_regex": null,
+   "tags": "HIDDEN,NO_OEMOUT,BUREAU_CHECK",
+   "criterion_fr": "Désactivé sur Dorado/OceanStor 6.x : tag BUREAU_CHECK et type absent de DistributeStorage/bureauConfig.xml (ArrayProductParser.tagCheck). Compte comme réussi ; aucune écriture n'est faite. [WRITE][DEV] Item CACHÉ. Si 6.0.0 ou 6.0.1 < SPH2 sur un modèle à risque : passe la ventilation en `smartcooling_mode Manual 53°C`. Résultat = taux de la checklist manuelle (doit valoir 100 %). Pas de checklist manuelle Dorado dans ce package (voir §4).",
+   "needs_developer_mode": true
+  }
+ ]
+}

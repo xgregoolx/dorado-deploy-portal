@@ -1,0 +1,6 @@
+#show power_supply
+
+  ID         Health Status  Running Status  Type  
+  ---------  -------------  --------------  ----  
+  CTE0.PSU0  Normal         Online          AC    
+  CTE0.PSU1  Normal         Online          AC    

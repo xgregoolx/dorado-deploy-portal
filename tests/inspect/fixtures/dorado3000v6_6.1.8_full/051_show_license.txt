@@ -1,0 +1,107 @@
+#show license
+
+  CopyRight    : Huawei Technologies Co., Ltd.All rights reserved. 
+  License SN   : LIC20261005IORU80                                
+  File Creator : Huawei Technologies Co., Ltd.                    
+  Created On   : 2026-10-05 22:57:28                              
+  Country      : France                                           
+  Operator     : KSHUTTLE                                         
+  Region       : Levallois-Perret                                 
+
+  Feature Name            : Effective Capacity 
+  Feature ID              : 104               
+  Trial Days              : 60                
+  Running Deadline        : 2027-06-02 DST    
+  Resource Name           : capacity          
+  Maximal Resource Number : 200               
+
+  Feature Name   : Management Console 
+  Feature ID     : 28                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : SmartThin          
+  Feature ID     : 25                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : SmartMigration     
+  Feature ID     : 5                  
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : SmartQoS           
+  Feature ID     : 22                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : HyperSnap          
+  Feature ID     : 2                  
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : HyperReplication   
+  Feature ID     : 24                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : HyperClone         
+  Feature ID     : 3                  
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : SmartVirtualization 
+  Feature ID     : 29                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : HyperMetro(for LUN) 
+  Feature ID     : 63                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : HyperCDP           
+  Feature ID     : 98                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : OceanStor OS       
+  Feature ID     : 27                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  
+--------------------------------------
+  Feature Name   : Effective Capacity 
+  Feature ID     : 104                
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 200                
+--------------------------------------
+  Feature Name   : HyperLock          
+  Feature ID     : 45                 
+  License Status : Valid              
+  Open Status    : Open               
+  Left Day(s)    : 216                
+  Resource Limit : 0                  

@@ -1,0 +1,7 @@
+#show port general physical_type=ETH logic_type=Management_Port
+------------  Management Port:-------------
+
+  ID           Health Status  Running Status  Type             IPv4 Address  IPv6 Address  MAC                Role  Working Rate(Mbps)  Enabled  Max Speed(Mbps)  
+  -----------  -------------  --------------  ---------------  ------------  ------------  -----------------  ----  ------------------  -------  ---------------  
+  CTE0.A.MGMT  Normal         Link Up         Management Port  10.0.10.101   --            c0:bc:9a:79:9a:48  --    1000                Yes      1000             
+  CTE0.B.MGMT  Normal         Link Up         Management Port  10.0.10.102   --            94:b2:71:0c:a6:3a  --    1000                Yes      1000             

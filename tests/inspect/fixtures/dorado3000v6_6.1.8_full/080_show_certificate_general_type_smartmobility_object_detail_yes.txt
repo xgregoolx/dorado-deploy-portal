@@ -1,0 +1,27 @@
+#show certificate general type=smartmobility_object detail=yes
+
+  Type                       : SmartMobility Object 
+  Expiration Prewarning Time : 30                  
+  Status                     : Non-existent        
+  Expire Time                : --                  
+  Issuer                     : --                  
+  Subject                    : --                  
+  Signature Algorithm        : --                  
+  Key Algorithm              : --                  
+  Key Length                 : --                  
+  Fingerprint                : --                  
+  CA Status                  : Non-existent        
+  CA Expire Time             : --                  
+  CA Issuer                  : --                  
+  CA Subject                 : --                  
+  CA Signature Algorithm     : --                  
+  CA Key Algorithm           : --                  
+  CA Key Length              : --                  
+  CA Fingerprint             : --                  
+  Use                        : --                  
+  Auto Update Valid Period   : --                  
+  Enable Auto Update         : --                  
+  Auto Update SubjectAltName : --                  
+  Auto Update Common Name    : --                  
+  Serial Number              : --                  
+  CA Serial Number           : --                  

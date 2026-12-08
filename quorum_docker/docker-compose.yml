@@ -1,0 +1,20 @@
+services:
+  quorum:
+    build: .
+    image: dorado-quorum-server:x86
+    container_name: dorado-quorum
+    # Le quorum doit être joignable par les baies sur l'IP de l'hôte (port 30002) ;
+    # qsadmin parle au démon sur 127.0.0.1:30001.
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ./data/conf:/opt/quorum_server/conf
+      - ./data/export_import:/opt/quorum_server/export_import
+      - ./data/log:/opt/quorum_server/log
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/30001"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

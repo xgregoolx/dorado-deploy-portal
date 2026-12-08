@@ -1,0 +1,4 @@
+#show event status=cleared |filterRow column=Level predict=match value=Major logicOp=or column=Level predict=match value=Critical
+  Sequence      Level          Occurred On                    Recovered On                   Name                            ID            Alarm Object Type  
+  ------------  -------------  -----------------------------  -----------------------------  ------------------------------  ------------  -----------------  
+  609           Major          2026-10-16/10:05:15 UTC+02:00  2026-10-29/14:54:18 UTC+02:00  A Port Is Disconnected          0xF0060004    6                  

@@ -1,0 +1,23 @@
+#show port fibre_module
+
+  PortID          Health Status  Running Status  Type        Working Rate(Mbps)  Vendor            Model             SN                Item  ExternalModel  Rev  RxPowerReal(uW)  TxPowerReal(uW)  
+  --------------  -------------  --------------  ----------  ------------------  ----------------  ----------------  ----------------  ----  -------------  ---  ---------------  ---------------  
+  CTE0.A.IOM0.P0  Normal         Link Down       Multi Mode  10000               HG GENUINE        MTRS-01X11-G      2000086061815     --    --             --   --               626.8            
+  CTE0.A.IOM0.P1  Normal         Link Up         Multi Mode  10000               HG GENUINE        MTRS-01X11-G      2000086061152     --    --             --   597.9            621.8            
+  CTE0.A.IOM1.P0  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423090349     --    --             --   0.1              613.2            
+  CTE0.A.IOM1.P1  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423100224     --    --             --   0.1              492.3            
+  CTE0.A.IOM1.P2  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423090368     --    --             --   0.1              566.5            
+  CTE0.A.IOM1.P3  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423100579     --    --             --   0.1              596.6            
+  CTE0.A.P4       Normal         Link Up         Multi Mode  10000               Hisense           LTF8502-BC+       N33ABQ14570       --    --             --   565.8            549.0            
+  CTE0.A.P5       Normal         Link Up         Multi Mode  10000               HG GENUINE        MTRS-01X11-G      2000086080520     --    --             --   579.9            605.1            
+  CTE0.B.IOM0.P0  Normal         Link Down       Multi Mode  10000               HG GENUINE        MTRS-01X11-G      2000086062644     --    --             --   --               624.1            
+  CTE0.B.IOM0.P1  Normal         Link Down       Multi Mode  10000               HG GENUINE        MTRS-01X11-G      2000086062608     --    --             --   --               679.4            
+  CTE0.B.IOM0.P2  Normal         Link Up         Multi Mode  10000               HG GENUINE        MTRS-01X11-G      2000086060454     --    --             --   597.3            661.3            
+  CTE0.B.IOM1.P0  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423100426     --    --             --   0.1              604.8            
+  CTE0.B.IOM1.P1  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423090239     --    --             --   0.1              501.9            
+  CTE0.B.IOM1.P2  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423090266     --    --             --   0.1              596.1            
+  CTE0.B.IOM1.P3  Normal         Link Down       Multi Mode  16000               HG GENUINE        MTRA-1AA0A        CE20423100225     --    --             --   0.1              574.7            
+  CTE0.B.P4       Normal         Link Up         Multi Mode  10000               Hisense           LTF8502-BC+       N33ABQ14458       --    --             --   539.0            530.1            
+  CTE0.B.P5       Normal         Link Up         Multi Mode  10000               Hisense           LTF8502-BC+       N33ABQ14466       --    --             --   537.3            534.3            
+#exit
+Are you sure to exit?(y/n): 

@@ -1,0 +1,6 @@
+#show bbu general
+
+  ID          Health Status  Running Status  Current Voltage(V)  Number Of Discharges  
+  ----------  -------------  --------------  ------------------  --------------------  
+  CTE0.A.BBU  Normal         Online          15.7                2                     
+  CTE0.B.BBU  Normal         Online          15.9                10                    

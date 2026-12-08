@@ -1,0 +1,12 @@
+#show fan
+
+  ID           Name  Health Status  Running Status  Running Level  
+  -----------  ----  -------------  --------------  -------------  
+  CTE0.A.FAN0  FAN0  Normal         Running         Low            
+  CTE0.A.FAN1  FAN1  Normal         Running         Low            
+  CTE0.A.FAN2  FAN2  Normal         Running         Low            
+  CTE0.A.FAN3  FAN3  Normal         Running         Low            
+  CTE0.B.FAN0  FAN0  Normal         Running         Low            
+  CTE0.B.FAN1  FAN1  Normal         Running         Low            
+  CTE0.B.FAN2  FAN2  Normal         Running         Low            
+  CTE0.B.FAN3  FAN3  Normal         Running         Low            

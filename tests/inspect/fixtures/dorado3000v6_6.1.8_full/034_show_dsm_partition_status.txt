@@ -1,0 +1,3 @@
+#show dsm partition_status
+
+  Partition Status : Normal . 

@@ -1,0 +1,10 @@
+#show interface_module
+
+  ID           Health Status  Running Status  Model                                          Usage Type  Security Type  
+  -----------  -------------  --------------  ---------------------------------------------  ----------  -------------  
+  CTE0.A.IOM0  Normal         Running         4 ports FE 10 Gbit/s ETH I/O module            Storage     --             
+  CTE0.A.IOM1  Normal         Running         4 ports FE 16 Gbit/s Fibre Channel I/O module  Storage     --             
+  CTE0.B.IOM0  Normal         Running         4 ports FE 10 Gbit/s ETH I/O module            Storage     --             
+  CTE0.B.IOM1  Normal         Running         4 ports FE 16 Gbit/s Fibre Channel I/O module  Storage     --             
+#exit
+Are you sure to exit?(y/n): 

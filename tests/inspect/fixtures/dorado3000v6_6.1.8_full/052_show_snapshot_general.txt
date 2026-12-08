@@ -1,0 +1,3 @@
+#show snapshot general
+Command executed successfully.
+No matching records.

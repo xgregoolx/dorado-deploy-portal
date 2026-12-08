@@ -1,0 +1,41 @@
+#show port ip
+---------------  Host Port:----------------
+
+  Port ID         Type       IPv4 Address  Subnet Mask  IPv4 Gateway  IPv6 Address  IPv6 Prefix Length  IPv6 Gateway  
+  --------------  ---------  ------------  -----------  ------------  ------------  ------------------  ------------  
+  CTE0.A.IOM0.P0  Host Port  --            --           --            --            --                  --            
+  CTE0.A.IOM0.P1  Host Port  --            --           --            --            --                  --            
+  CTE0.A.IOM0.P2  Host Port  --            --           --            --            --                  --            
+  CTE0.A.IOM0.P3  Host Port  --            --           --            --            --                  --            
+  CTE0.A.P0       Host Port  --            --           --            --            --                  --            
+  CTE0.A.P1       Host Port  --            --           --            --            --                  --            
+  CTE0.A.P2       Host Port  --            --           --            --            --                  --            
+  CTE0.A.P3       Host Port  --            --           --            --            --                  --            
+  CTE0.A.P4       Host Port  --            --           --            --            --                  --            
+  CTE0.A.P5       Host Port  --            --           --            --            --                  --            
+  CTE0.A.P6       Host Port  --            --           --            --            --                  --            
+  CTE0.A.P7       Host Port  --            --           --            --            --                  --            
+  CTE0.B.IOM0.P0  Host Port  --            --           --            --            --                  --            
+  CTE0.B.IOM0.P1  Host Port  --            --           --            --            --                  --            
+  CTE0.B.IOM0.P2  Host Port  --            --           --            --            --                  --            
+  CTE0.B.IOM0.P3  Host Port  --            --           --            --            --                  --            
+  CTE0.B.P0       Host Port  --            --           --            --            --                  --            
+  CTE0.B.P1       Host Port  --            --           --            --            --                  --            
+  CTE0.B.P2       Host Port  --            --           --            --            --                  --            
+  CTE0.B.P3       Host Port  --            --           --            --            --                  --            
+  CTE0.B.P4       Host Port  --            --           --            --            --                  --            
+  CTE0.B.P5       Host Port  --            --           --            --            --                  --            
+  CTE0.B.P6       Host Port  --            --           --            --            --                  --            
+  CTE0.B.P7       Host Port  --            --           --            --            --                  --            
+------------  Management Port:-------------
+
+  Port ID      Type             IPv4 Address  Subnet Mask    IPv4 Gateway  IPv6 Address  IPv6 Prefix Length  IPv6 Gateway  
+  -----------  ---------------  ------------  -------------  ------------  ------------  ------------------  ------------  
+  CTE0.A.MGMT  Management Port  10.0.10.101   255.255.255.0  10.0.10.254   --            --                  --            
+  CTE0.B.MGMT  Management Port  10.0.10.102   255.255.255.0  10.0.10.254   --            --                  --            
+------------  Maintenance Port:------------
+
+  Port ID             Type              IPv4 Address  Subnet Mask  IPv4 Gateway  IPv6 Address  IPv6 Prefix Length  IPv6 Gateway  
+  ------------------  ----------------  ------------  -----------  ------------  ------------  ------------------  ------------  
+  CTE0.A.MAINTENANCE  Maintenance Port  --            --           --            --            --                  --            
+  CTE0.B.MAINTENANCE  Maintenance Port  --            --           --            --            --                  --            

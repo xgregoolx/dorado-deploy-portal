@@ -1,0 +1,39 @@
+#show version all
+
+  Product Version             : 6.1.8.SPH50                           
+  OceanStor OS Version        : 6.1.8.SPH50                           
+  OceanStor OS Kernel Version : 1.1.1.0                               
+  Euler OS Version            : V2.0 SP9                              
+  Euler OS Kernel Version     : 4.19.90-vhulk2006.2.0.h171.eulerosv2r9 
+Controller:
+
+  Controller       : 0A          
+  Software Version : 7.60.05.191 
+  PCB Version      : VER.A       
+  SES Version      : --          
+  BMC Version      : 72.36.00T63 
+  Logic Version    : 00.01.100T27 
+  BIOS Version     : 30.57.60T57 
+  Disk Version     : 0:F3C1T102  
+---------------------------------
+  Controller       : 0B          
+  Software Version : 7.60.05.191 
+  PCB Version      : VER.A       
+  SES Version      : --          
+  BMC Version      : 72.36.00T63 
+  Logic Version    : 00.01.100T27 
+  BIOS Version     : 30.57.60T57 
+  Disk Version     : 0:TCS5TD    
+Expansion Module:
+BBU:
+
+  ID          Firmware Version  
+  ----------  ----------------  
+  CTE0.A.BBU  63.00.13T03       
+  CTE0.B.BBU  63.00.13T03       
+Power:
+
+  ID         Version  
+  ---------  -------  
+  CTE0.PSU0  104.104  
+  CTE0.PSU1  104.104  

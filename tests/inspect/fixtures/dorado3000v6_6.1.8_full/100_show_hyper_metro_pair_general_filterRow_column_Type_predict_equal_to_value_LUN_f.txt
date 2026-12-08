@@ -1,0 +1,3 @@
+#show hyper_metro_pair general |filterRow column=Type predict=equal_to value=LUN |filterColumn include columnList=WWN,Local\sID
+Command executed successfully.
+No matching records.

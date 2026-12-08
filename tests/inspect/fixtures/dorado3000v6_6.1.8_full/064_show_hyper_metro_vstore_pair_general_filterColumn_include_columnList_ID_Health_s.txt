@@ -1,0 +1,12 @@
+#show hyper_metro_vstore_pair general|filterColumn include columnList=ID,Health\sStatus,Running\sStatus,Link\sStatus,Config\sStatus
+show hyper_metro_vstore_pair
+                         ^
+hyper_metro_consistency_group    hyper_metro_domain               hyper_metro_pair                 
+
+admin:/>show hyper_metro_vstore_pairgeneral|filterColumn
+                         ^
+hyper_metro_consistency_group    hyper_metro_domain               hyper_metro_pair                 
+
+admin:/>show hyper_metro_vstore_pairgeneral|filterColumninclude
+                         ^
+hyper_metro_consistency_group    hyper_metro_domain               hyper_metro_pair                 

@@ -1,0 +1,27 @@
+#show certificate general type=disk_authentication detail=yes
+
+  Type                       : Disk Authentication                                        
+  Expiration Prewarning Time : 30                                                         
+  Status                     : Non-existent                                               
+  Expire Time                : --                                                         
+  Issuer                     : --                                                         
+  Subject                    : --                                                         
+  Signature Algorithm        : --                                                         
+  Key Algorithm              : RSA                                                        
+  Key Length                 : --                                                         
+  Fingerprint                : --                                                         
+  CA Status                  : Valid                                                      
+  CA Expire Time             : 2041-10-12                                                 
+  CA Issuer                  : C=CN,O=Huawei,CN=Huawei Equipment CA                       
+  CA Subject                 : C=CN,O=Huawei,CN=Huawei Equipment CA                       
+  CA Signature Algorithm     : SHA256RSA                                                  
+  CA Key Algorithm           : RSA                                                        
+  CA Key Length              : 4096                                                       
+  CA Fingerprint             : 60:B2:B7:BE:EF:2F:83:2C:59:6E:FF:75:CD:4C:F8:2B:19:B0:79:04 
+  Use                        : Default                                                    
+  Auto Update Valid Period   : --                                                         
+  Enable Auto Update         : --                                                         
+  Auto Update SubjectAltName : --                                                         
+  Auto Update Common Name    : --                                                         
+  Serial Number              : --                                                         
+  CA Serial Number           : 762560022A475EECA62B7C68AC9B3F2986                         

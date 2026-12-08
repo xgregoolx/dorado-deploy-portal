@@ -1,0 +1,16 @@
+#show logical_port general
+
+  Logical Port Name              Running Status  IPv4 Address  IPv6 Address  Home Port Type  Home Port ID    Current Port Type  Current Port ID  Work Controller ID  vStore ID  Support Protocol  
+  -----------------------------  --------------  ------------  ------------  --------------  --------------  -----------------  ---------------  ------------------  ---------  ----------------  
+  iSCSI_A_P1                     Link Up         10.0.10.202   --            ETH             CTE0.A.IOM0.P1  ETH                CTE0.A.IOM0.P1   0A                  0          iSCSI             
+  iSCSI_B_P1                     Link Down       10.0.10.204   --            ETH             CTE0.B.IOM0.P1  ETH                CTE0.B.IOM0.P1   0B                  0          iSCSI             
+  LilleOffice_DRD1_CTRLA_ISCSI0  Link Down       192.168.10.1  --            ETH             CTE0.A.IOM0.P0  ETH                CTE0.A.IOM0.P0   0A                  0          iSCSI             
+  LilleOffice_DRD1_CTRLB_ISCSI0  Link Down       192.168.10.2  --            ETH             CTE0.B.IOM0.P0  ETH                CTE0.B.IOM0.P0   0B                  0          iSCSI             
+  CTE0.A.MGMT.V4                 Link Up         10.0.10.101   --            ETH             CTE0.A.MGMT     ETH                CTE0.A.MGMT      0A                  --         --                
+  CTE0.B.MGMT.V4                 Link Up         10.0.10.102   --            ETH             CTE0.B.MGMT     ETH                CTE0.B.MGMT      0B                  --         --                
+  replication_A_P4               Link Up         192.168.1.1   --            ETH             CTE0.A.P4       ETH                CTE0.A.P4        0A                  --         --                
+  replication_A_P5               Link Up         192.168.1.3   --            ETH             CTE0.A.P5       ETH                CTE0.A.P5        0A                  --         --                
+  replication_B_P4               Link Up         192.168.1.5   --            ETH             CTE0.B.P4       ETH                CTE0.B.P4        0B                  --         --                
+  replication_B_P5               Link Up         192.168.1.7   --            ETH             CTE0.B.P5       ETH                CTE0.B.P5        0B                  --         --                
+#exit
+Are you sure to exit?(y/n): 

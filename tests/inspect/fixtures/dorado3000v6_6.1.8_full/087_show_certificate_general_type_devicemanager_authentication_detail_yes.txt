@@ -1,0 +1,27 @@
+#show certificate general type=devicemanager_authentication detail=yes
+
+  Type                       : DeviceManager Authentication                               
+  Expiration Prewarning Time : 30                                                         
+  Status                     : Valid                                                      
+  Expire Time                : 2041-10-11                                                 
+  Issuer                     : C=CN,O=Huawei,CN=Huawei IT Product CA                      
+  Subject                    : C=CN,O=Huawei,OU=Storage,CN=NM                             
+  Signature Algorithm        : SHA256RSA                                                  
+  Key Algorithm              : RSA                                                        
+  Key Length                 : 2048                                                       
+  Fingerprint                : A5:74:5B:23:08:F6:B0:EF:AC:38:BE:AB:C0:9F:7C:A0:D6:53:CE:47 
+  CA Status                  : Non-existent                                               
+  CA Expire Time             : --                                                         
+  CA Issuer                  : --                                                         
+  CA Subject                 : --                                                         
+  CA Signature Algorithm     : --                                                         
+  CA Key Algorithm           : RSA                                                        
+  CA Key Length              : --                                                         
+  CA Fingerprint             : --                                                         
+  Use                        : --                                                         
+  Auto Update Valid Period   : 0                                                          
+  Enable Auto Update         : No                                                         
+  Auto Update SubjectAltName :                                                            
+  Auto Update Common Name    :                                                            
+  Serial Number              : 11663F72DD2921BE7F480F1AD82A50F0B3                         
+  CA Serial Number           : --                                                         

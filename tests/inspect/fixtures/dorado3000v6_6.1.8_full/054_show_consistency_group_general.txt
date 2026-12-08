@@ -1,0 +1,3 @@
+#show consistency_group general
+Command executed successfully.
+No matching records.

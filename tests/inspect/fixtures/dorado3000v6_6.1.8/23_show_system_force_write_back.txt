@@ -1,0 +1,3 @@
+#show system force_write_back
+Error: The command is incorrect.
+Suggestion: Collect related information and contact technical support engineers.

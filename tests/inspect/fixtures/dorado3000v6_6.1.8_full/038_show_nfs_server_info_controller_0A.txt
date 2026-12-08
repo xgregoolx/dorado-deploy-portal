@@ -1,0 +1,12 @@
+#show nfs server_info controller=0A
+show nfs
+              ^
+nas                         net_plane                   net_space                   notification                ntp                         ntp_server                  nvme_over_roce_initiator    
+
+admin:/>show nfsserver_info
+              ^
+nas                         net_plane                   net_space                   notification                ntp                         ntp_server                  nvme_over_roce_initiator    
+
+admin:/>show nfsserver_infocontroller=0A
+              ^
+nas                         net_plane                   net_space                   notification                ntp                         ntp_server                  nvme_over_roce_initiator    

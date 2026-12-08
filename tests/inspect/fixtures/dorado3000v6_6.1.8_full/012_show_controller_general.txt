@@ -1,0 +1,69 @@
+#show controller general
+
+  Controller                : 0A                                                                                                                                                  
+  Health Status             : Normal                                                                                                                                              
+  Running Status            : Online                                                                                                                                              
+  CPU                       : Kunpeng920 32 Cores 2.6GHz                                                                                                                          
+  Location                  : CTE0.A                                                                                                                                              
+  Role                      : Master                                                                                                                                              
+  Cache Capacity            : 96.000GB                                                                                                                                            
+  CPU Usage(%)              : 6                                                                                                                                                   
+  Memory Usage(%)           : 46                                                                                                                                                  
+  Temperature(Celsius)      : --                                                                                                                                                  
+  Voltage(V)                : 12.0                                                                                                                                                
+  Software Version          : 7.60.05.191                                                                                                                                         
+  PCB Version               : VER.A                                                                                                                                               
+  SES Version               : --                                                                                                                                                  
+  BMC Version               : 72.36.00T63                                                                                                                                         
+  Logic Version             : 00.01.100T27                                                                                                                                        
+  BIOS Version              : 30.57.60T57                                                                                                                                         
+  All Temperatures(Celsius) : --                                                                                                                                                  
+  Electronic Label          : [Board Properties]
+                              BoardType=STL6SPCK29
+                              BarCode=2103050CCJ10N4100051
+                              Item=03050CCJ
+                              Description=Finished Board Unit,PANGEA,STL6SPCK29,NVME Service Processing Controller Unit(Kunpeng920 32 Cores,3*32G Cache,4*10GE,TPM(Outside China))
+                              Manufactured=2022-05-09
+                              VendorName=Huawei
+                              IssueNumber=00
+                              CLEICode=
+                              BOM=
+                              Model=
+                               
+  Disk Version              : 0:F3C1T102                                                                                                                                          
+  Starting Point Date       :                                                                                                                                                     
+  Session                   :                                                                                                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Controller                : 0B                                                                                                                                                  
+  Health Status             : Normal                                                                                                                                              
+  Running Status            : Online                                                                                                                                              
+  CPU                       : Kunpeng920 32 Cores 2.6GHz                                                                                                                          
+  Location                  : CTE0.B                                                                                                                                              
+  Role                      : Slave                                                                                                                                               
+  Cache Capacity            : 96.000GB                                                                                                                                            
+  CPU Usage(%)              : 6                                                                                                                                                   
+  Memory Usage(%)           : 46                                                                                                                                                  
+  Temperature(Celsius)      : --                                                                                                                                                  
+  Voltage(V)                : 12.0                                                                                                                                                
+  Software Version          : 7.60.05.191                                                                                                                                         
+  PCB Version               : VER.A                                                                                                                                               
+  SES Version               : --                                                                                                                                                  
+  BMC Version               : 72.36.00T63                                                                                                                                         
+  Logic Version             : 00.01.100T27                                                                                                                                        
+  BIOS Version              : 30.57.60T57                                                                                                                                         
+  All Temperatures(Celsius) : --                                                                                                                                                  
+  Electronic Label          : [Board Properties]
+                              BoardType=STL6SPCK29
+                              BarCode=2103050CCJ10N4100048
+                              Item=03050CCJ
+                              Description=Finished Board Unit,PANGEA,STL6SPCK29,NVME Service Processing Controller Unit(Kunpeng920 32 Cores,3*32G Cache,4*10GE,TPM(Outside China))
+                              Manufactured=2022-05-09
+                              VendorName=Huawei
+                              IssueNumber=00
+                              CLEICode=
+                              BOM=
+                              Model=
+                               
+  Disk Version              : 0:TCS5TD                                                                                                                                            
+  Starting Point Date       :                                                                                                                                                     
+  Session                   :                                                                                                                                                     

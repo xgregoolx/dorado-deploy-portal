@@ -1,0 +1,27 @@
+#show certificate general type=hypermetro_arbitration detail=yes
+
+  Type                       : HyperMetro Arbitration                                     
+  Expiration Prewarning Time : 30                                                         
+  Status                     : Valid                                                      
+  Expire Time                : 2036-10-12                                                 
+  Issuer                     : C=CN,O=Huawei,OU=Storage,CN=DoradoQuorumCA                 
+  Subject                    : C=CN,O=Huawei,OU=Storage,CN=2102353YTFTUN5910003           
+  Signature Algorithm        : SHA256RSA                                                  
+  Key Algorithm              : RSA                                                        
+  Key Length                 : 4096                                                       
+  Fingerprint                : 41:94:B2:27:9A:51:60:B6:41:0A:21:10:58:DC:2E:D0:31:62:66:27 
+  CA Status                  : Valid                                                      
+  CA Expire Time             : 2036-10-13                                                 
+  CA Issuer                  : C=CN,O=Huawei,OU=Storage,CN=DoradoQuorumCA                 
+  CA Subject                 : C=CN,O=Huawei,OU=Storage,CN=DoradoQuorumCA                 
+  CA Signature Algorithm     : SHA256RSA                                                  
+  CA Key Algorithm           : RSA                                                        
+  CA Key Length              : 4096                                                       
+  CA Fingerprint             : FA:A3:8E:CB:DF:DE:94:89:7D:6E:E1:D6:7C:FC:0B:ED:BA:17:BA:42 
+  Use                        : --                                                         
+  Auto Update Valid Period   : 0                                                          
+  Enable Auto Update         : No                                                         
+  Auto Update SubjectAltName :                                                            
+  Auto Update Common Name    :                                                            
+  Serial Number              : 6EAC9D247279C7E6E8E45D47B77A50BB59AB27BC                   
+  CA Serial Number           : 4B9B7AB280745C9CD1D811A17D4D505CA20DB04A                   

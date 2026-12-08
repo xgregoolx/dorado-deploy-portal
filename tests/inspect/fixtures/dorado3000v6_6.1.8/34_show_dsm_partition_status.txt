@@ -1,0 +1,5 @@
+#show dsm partition_status
+
+  Partition Status : Normal . 
+#exit
+Are you sure to exit?(y/n): 

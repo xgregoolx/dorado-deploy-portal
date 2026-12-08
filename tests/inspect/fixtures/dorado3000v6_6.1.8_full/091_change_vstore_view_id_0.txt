@@ -1,0 +1,2 @@
+#change vstore view id=0
+Command executed successfully.

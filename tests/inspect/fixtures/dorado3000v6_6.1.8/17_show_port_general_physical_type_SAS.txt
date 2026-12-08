@@ -1,0 +1,5 @@
+#show port general physical_type=SAS
+Command executed successfully.
+No matching records.
+#exit
+Are you sure to exit?(y/n): 

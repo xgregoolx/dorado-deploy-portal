@@ -1,0 +1,21 @@
+#show port fibre_module|filterColumn include columnList=PortID,Health\sStatus,Model
+
+  PortID          Health Status  Model             
+  --------------  -------------  ----------------  
+  CTE0.A.IOM0.P0  Normal         MTRS-01X11-G      
+  CTE0.A.IOM0.P1  Normal         MTRS-01X11-G      
+  CTE0.A.IOM1.P0  Normal         MTRA-1AA0A        
+  CTE0.A.IOM1.P1  Normal         MTRA-1AA0A        
+  CTE0.A.IOM1.P2  Normal         MTRA-1AA0A        
+  CTE0.A.IOM1.P3  Normal         MTRA-1AA0A        
+  CTE0.A.P4       Normal         LTF8502-BC+       
+  CTE0.A.P5       Normal         MTRS-01X11-G      
+  CTE0.B.IOM0.P0  Normal         MTRS-01X11-G      
+  CTE0.B.IOM0.P1  Normal         MTRS-01X11-G      
+  CTE0.B.IOM0.P2  Normal         MTRS-01X11-G      
+  CTE0.B.IOM1.P0  Normal         MTRA-1AA0A        
+  CTE0.B.IOM1.P1  Normal         MTRA-1AA0A        
+  CTE0.B.IOM1.P2  Normal         MTRA-1AA0A        
+  CTE0.B.IOM1.P3  Normal         MTRA-1AA0A        
+  CTE0.B.P4       Normal         LTF8502-BC+       
+  CTE0.B.P5       Normal         LTF8502-BC+       

@@ -1,0 +1,4 @@
+#[debug] eam cablecheck -devm
+Cable time interval:4294967295 2160
+Show scale-up topo error list
+errDesc    localPort        peerPort         suggestLocalPort suggestPeerPort  mac           

@@ -1,0 +1,11 @@
+import { createServer } from "vite";
+import { readFileSync, writeFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+const inv = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const vite = await createServer({ server: { middlewareMode: true }, appType: "custom" });
+const { SwitchRearView } = await vite.ssrLoadModule("/src/features/switch/SwitchRearView.tsx");
+const svg = renderToStaticMarkup(createElement(SwitchRearView, { inventory: inv }));
+await vite.close();
+writeFileSync(process.argv[3], `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#0f1115;padding:28px}.card{background:#171a1f;border:1px solid #2a2e35;border-radius:12px;padding:20px;max-width:1680px}.w-full{width:100%}</style></head><body><div class="card">${svg}</div></body></html>`);
+console.log("ok");

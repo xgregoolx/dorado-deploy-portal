@@ -1,0 +1,32 @@
+#[debug] arb showall
+Init Succ, StartWork Succ.
+Local time: Thu Oct 29 15:41:06 2026, local nid(786432):
+Domain ref state(enabled):
+Objects-tree:
+Cps(00): enabled.
+           version: 8.
+           sn: 515ffec22cec630.
+           name: quorum_lab.
+           desc: .
+           user: .
+           addr0: ip(10.0.10.104), port(30002).
+           addr1: ip(), port(0).
+           liveLink: 2.
+           refCnt: 1.
+           cpsc：cpsId: 0, isUsed: TRUE, status: UP.
+   Ctrl(786432): liveLink: 1, syncSn: 4a62.
+       Link(00000000): Up.
+                   version: 8.
+                   local IP: 10.0.10.101, port: 33295, Eth: 1000030922000.
+                   cps   IP: 10.0.10.104, port: 30002.
+                   event Time: Tue Oct 27 11:01:15 2026, SN: 8h.
+                   cpscLinkId: 0x0.
+                   isLinkUp: 1.
+   Ctrl(786433): liveLink: 1, syncSn: 94bf.
+       Link(00000100): --.
+                   version: 4294967295.
+                   local IP: 10.0.10.102, port: 0, Eth: 1000130922000.
+                   cps   IP: 10.0.10.104, port: 30002.
+                   event Time: Thu Jan 1  00:00:00 1970, SN: 0h.
+                   cpscLinkId: 0xffffffffffffffff.
+                   isLinkUp: 0.

@@ -1,0 +1,5 @@
+#show storage_pool general |filterColumn include columnList=ID,Disk\sDomain\sID
+
+  ID  Disk Domain ID  
+  --  --------------  
+  0   0               

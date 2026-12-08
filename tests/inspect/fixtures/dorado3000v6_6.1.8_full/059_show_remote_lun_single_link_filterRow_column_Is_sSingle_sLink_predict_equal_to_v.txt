@@ -1,0 +1,3 @@
+#show remote_lun single_link|filterRow column=Is\sSingle\sLink predict=equal_to value=Yes
+Command executed successfully.
+No matching records.

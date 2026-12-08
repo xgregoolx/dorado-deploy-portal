@@ -1,0 +1,27 @@
+#show certificate general type=ftps_protocol detail=yes
+
+  Type                       : FTPS Protocol                                              
+  Expiration Prewarning Time : 30                                                         
+  Status                     : Valid                                                      
+  Expire Time                : 2041-10-11                                                 
+  Issuer                     : C=CN,O=Huawei,CN=Huawei IT Product CA                      
+  Subject                    : C=CN,O=Huawei,OU=Storage,CN=FTPS                           
+  Signature Algorithm        : SHA256RSA                                                  
+  Key Algorithm              : RSA                                                        
+  Key Length                 : 2048                                                       
+  Fingerprint                : 35:FD:BB:49:DD:4A:6F:6A:4E:9F:2D:8D:68:A2:85:5C:87:AA:B1:6C 
+  CA Status                  : Non-existent                                               
+  CA Expire Time             : --                                                         
+  CA Issuer                  : --                                                         
+  CA Subject                 : --                                                         
+  CA Signature Algorithm     : --                                                         
+  CA Key Algorithm           : RSA                                                        
+  CA Key Length              : --                                                         
+  CA Fingerprint             : --                                                         
+  Use                        : --                                                         
+  Auto Update Valid Period   : 0                                                          
+  Enable Auto Update         : No                                                         
+  Auto Update SubjectAltName :                                                            
+  Auto Update Common Name    :                                                            
+  Serial Number              : 115F2206FE42EBE1C5D9C36F503B8FF6CB                         
+  CA Serial Number           : --                                                         

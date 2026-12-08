@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c0f" />
+    <title>Dorado Portal</title>
+    <script>
+      // Thème appliqué avant le rendu : pas de flash clair/sombre.
+      try {
+        const t = localStorage.getItem("theme");
+        const dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/ui/assets/index-BBCQvM8C.js"></script>
+    <link rel="modulepreload" crossorigin href="/ui/assets/input-BIpMByYv.js">
+    <link rel="stylesheet" crossorigin href="/ui/assets/index-CrcsA28q.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

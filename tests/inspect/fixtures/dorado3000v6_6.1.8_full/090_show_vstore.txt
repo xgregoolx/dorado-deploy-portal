@@ -1,0 +1,5 @@
+#show vstore
+
+  ID  Name           Running Status  Lun Count  Unmapped Lun Count  Mapped Lun Count  FileSystem Count  Audit Log Strategy Enabled  NAS Free Capacity Quota  NAS Capacity Quota  SAN Free Capacity Quota  SAN Capacity Quota  Netspace ID  Netspace Name   
+  --  -------------  --------------  ---------  ------------------  ----------------  ----------------  --------------------------  -----------------------  ------------------  -----------------------  ------------------  -----------  --------------  
+  0   System_vStore  Normal          0          0                   0                 0                 No                                               --                  --                       --                  --  0            System-defined  

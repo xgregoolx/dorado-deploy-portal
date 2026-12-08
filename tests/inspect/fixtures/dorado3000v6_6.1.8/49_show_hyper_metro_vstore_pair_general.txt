@@ -1,0 +1,3 @@
+#show hyper_metro_vstore_pair general
+Error: The command is incorrect.
+Suggestion: Collect related information and contact technical support engineers.

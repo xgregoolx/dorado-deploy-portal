@@ -1,0 +1,7 @@
+#show hyper_metro_domain general
+
+  ID                Name         Running Status  Remote Device ID  Remote Device Name  Quorum Server ID  Quorum Server Name  Close Quick TakeOver Switch  
+  ----------------  -----------  --------------  ----------------  ------------------  ----------------  ------------------  ---------------------------  
+  c40d964ca40f0102  HM_Domain_1  Normal          0                 Huawei.Storage      0                 quorum_lab          off                          
+#exit
+Are you sure to exit?(y/n): 

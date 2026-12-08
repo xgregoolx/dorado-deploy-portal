@@ -1,0 +1,40 @@
+#show disk_domain general disk_domain_id=0
+
+  ID                            : 0             
+  Name                          : StoragePool001 
+  Health Status                 : Normal        
+  Running Status                : Online        
+  Total Capacity                : 37.550TB      
+  Free Capacity                 : 34.419TB      
+  Hot Spare Capacity            : 3.129TB       
+  Used Hot Spare Capacity       : 0.000B        
+  Hot Spare Strategy            : Low           
+  Disk Number                   : 12            
+  Wear Leveling State           : Wear Leveling 
+  Anti Wear Leveling Disk ID    : --            
+  Tier0 Disk Number             : --            
+  Tier0 Total Capacity          : --            
+  Tier0 Free Capacity           : --            
+  Tier0 Hot Spare Capacity      : --            
+  Tier0 Used Hot Spare Capacity : --            
+  Tier0 Hot Spare Strategy      : --            
+  Tier1 Disk Number             : 12            
+  Tier1 Total Capacity          : 37.550TB      
+  Tier1 Free Capacity           : --            
+  Tier1 Hot Spare Capacity      : 3.129TB       
+  Tier1 Used Hot Spare Capacity : 0.000B        
+  Tier1 Hot Spare Strategy      : Low           
+  Tier2 Disk Number             : --            
+  Tier2 Total Capacity          : --            
+  Tier2 Free Capacity           : --            
+  Tier2 Hot Spare Capacity      : --            
+  Tier2 Used Hot Spare Capacity : --            
+  Tier2 Hot Spare Strategy      : --            
+  Thin Reconstruction           : --            
+  Disk Encryption Switch        : Off           
+  Max RAID Member Number        : 25            
+  Controller enclosure          : CTE0          
+  Controller                    : 0A,0B         
+  Redundancy Strategy           : Disk          
+  Redundancy Ability            : Disk          
+  Disk Encryption Algorithm     : --            

@@ -1,0 +1,27 @@
+#show certificate general type=https_protocol detail=yes
+
+  Type                       : HTTPS Protocol                                             
+  Expiration Prewarning Time : 30                                                         
+  Status                     : Valid                                                      
+  Expire Time                : 2041-10-11                                                 
+  Issuer                     : C=CN,O=Huawei,CN=Huawei IT Product CA                      
+  Subject                    : C=CN,O=Huawei,OU=Storage,CN=HTTPS                          
+  Signature Algorithm        : SHA256RSA                                                  
+  Key Algorithm              : RSA                                                        
+  Key Length                 : 2048                                                       
+  Fingerprint                : 78:3E:B3:56:D2:79:99:99:B1:78:0F:C8:60:C1:36:61:32:EC:01:61 
+  CA Status                  : Non-existent                                               
+  CA Expire Time             : --                                                         
+  CA Issuer                  : --                                                         
+  CA Subject                 : --                                                         
+  CA Signature Algorithm     : --                                                         
+  CA Key Algorithm           : RSA                                                        
+  CA Key Length              : --                                                         
+  CA Fingerprint             : --                                                         
+  Use                        : --                                                         
+  Auto Update Valid Period   : 0                                                          
+  Enable Auto Update         : No                                                         
+  Auto Update SubjectAltName :                                                            
+  Auto Update Common Name    :                                                            
+  Serial Number              : 115C74DF266CC60A9640E76AD8D5576AF3                         
+  CA Serial Number           : --                                                         

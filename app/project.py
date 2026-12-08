@@ -1,0 +1,626 @@
+"""Projet d'intégration : ce que l'intégrateur déclare sur la page d'accueil
+avant de toucher aux baies (nombre de baies, type de réplication, variables
+communes, nomenclature, accès à chaque baie).
+
+Persisté en JSON (`backups/project.json`). C'est la source de vérité ; à
+chaque enregistrement il est répercuté vers les registres existants pour
+que les pages baie / réplication n'aient rien à ressaisir :
+  - baies actives  -> backups/bays.json (BayRegistry)
+  - plages réseau  -> backups/ip_allocations.json (IPPoolRegistry)
+La nomenclature (gabarit commun + site/code par baie) est servie par
+/api/naming?bay=..., les paramètres de réplication par /api/hypermetro/state.
+
+Premier chargement sans project.json : construit depuis les fichiers
+existants (bays.json, naming_config.json, pools) pour ne rien perdre.
+"""
+
+import copy
+import ipaddress
+import json
+import os
+import re
+
+from app.bays import BayRegistry
+from app.base_config import RAID_CHOICES
+from app.dorado_api import DoradoAPI, DoradoAPIError
+from app.hardware_layout import _service_role_label
+from app.ip_pool import IPPoolError, IPPoolRegistry, _parse_range
+from app.hosts import validate_hosts
+from app.luns import validate_lun_groups
+from app.naming import NamingConfig
+
+REPLICATION_TYPES = {
+    "none": "Aucune",
+    "hypermetro": "HyperMetro",
+    "hyperreplication": "HyperReplication",
+}
+# Réseau de stockage : switchs Huawei pilotés par le portail (onglet Switchs,
+# VLANs) ou autre constructeur / pas de switch (ces écrans sont masqués).
+NETWORK_VENDORS = ("huawei", "other")
+DEFAULT_NETWORK = "huawei"
+# Switchs Huawei (déroulé guidé, cf app/deploy.py) : compte créé à l'amorçage
+# console (nom >= 6 caractères), ports du peer-link M-LAG (DAC inter-switch).
+NETWORK_DEFAULTS = {"user": "portal", "password": "", "peer_link": "40GE1/0/1,40GE1/0/2"}
+NETWORK_ROLES = ["management", "iscsi", "nfs", "cifs", "replication"]
+# Protocoles d'accès des hosts. FC : pas de LIF ni de réseau IP de service,
+# les initiateurs sont des WWPN et le zoning est fait par l'équipe SAN.
+ACCESS_PROTOCOLS = ["iscsi", "nfs", "cifs", "fc"]
+IP_ACCESS_PROTOCOLS = ("iscsi", "nfs", "cifs")
+# Lien de réplication entre baies : LIF IP dédiées ou ports FC zonés.
+REPLICATION_LINKS = ("ip", "fc")
+MAX_BAYS = 2
+# IP de management usine d'un Dorado (contrôleur A ; B en .102).
+FACTORY_IP = "192.168.128.101"
+DEFAULT_TEMPLATE = "{SITE}_{BAY}_CTRL{CTRL}_{ROLE}{PORTNUM}"
+# Storage pool créé par le déroulé guidé sur chaque baie (tous les disques).
+DEFAULT_POOL_NAME = "StoragePool001"
+DEFAULT_POOL_RAID = "5"  # RAID 6, défaut Huawei
+POOL_NAME_RE = r"[A-Za-z0-9_.-]{1,31}"
+REPLICATION_DEFAULTS = {
+    "quorum_ip": "",
+    "quorum_name": "quorum",
+    "domain_name": "HM_Domain_1",
+    "remote_user": "remote_admin",
+    "ca_cn": "DoradoQuorumCA",
+    "link": "ip",
+}
+
+# Famille d'appareil déclarée à la création (assistant). La détection en direct
+# (app/device_profile.py) reste la source de vérité une fois la baie connectée ;
+# la famille déclarée sert au préfixe du code baie et aux défauts avant connexion.
+FAMILY_PREFIX = {"dorado": "DRD", "oceanprotect": "OP"}
+DEFAULT_FAMILY = "dorado"
+
+# Presets de topologie proposés par l'assistant « nouveau projet ». Chacun fixe le
+# nombre de baies actives, la relation entre elles et la famille de chaque baie.
+# L'air-gap OceanProtect reste hors périmètre (BCManager externe ou logiciel
+# DataBackup d'une all-in-one, hors DeviceManager) : seule la HyperReplication,
+# pilotable par le portail, figure ici (cf mémoire du lab, 2026-11-02).
+TOPOLOGIES = {
+    "dorado_single": {"bay_count": 1, "replication": "none", "families": ["dorado"]},
+    "dorado_hypermetro": {"bay_count": 2, "replication": "hypermetro", "families": ["dorado", "dorado"]},
+    "dorado_hyperreplication": {"bay_count": 2, "replication": "hyperreplication", "families": ["dorado", "dorado"]},
+    "dorado_backup": {"bay_count": 2, "replication": "none", "families": ["dorado", "oceanprotect"]},
+    "oceanprotect_single": {"bay_count": 1, "replication": "none", "families": ["oceanprotect"]},
+    "oceanprotect_replication": {"bay_count": 2, "replication": "hyperreplication", "families": ["oceanprotect", "oceanprotect"]},
+}
+DEFAULT_TOPOLOGY = "dorado_single"
+
+
+# Machine qui héberge le conteneur quorum (cf app/quorum_host.py). Les
+# secrets (mot de passe, clé privée) sont à part et jamais renvoyés à l'UI.
+QUORUM_HOST_DEFAULTS = {
+    "quorum_mode": "local", "quorum_ssh_host": "", "quorum_ssh_port": "22", "quorum_ssh_user": "",
+    "quorum_dir": "/opt/dorado-quorum", "quorum_sudo": "0",
+}
+QUORUM_SECRETS = ("quorum_ssh_password", "quorum_ssh_key")
+
+
+class ProjectError(ValueError):
+    pass
+
+
+def ip_service_roles(data):
+    """Protocoles d'accès IP cochés (rôles des LIF de service à créer)."""
+    return [r for r in IP_ACCESS_PROTOCOLS if r in data["common"]["protocols"]]
+
+
+def uses_fc(data):
+    """Accès hosts en FC ou réplication sur lien FC : ports FC à contrôler."""
+    return "fc" in data["common"]["protocols"] or (
+        data["replication"] != "none" and data["replication_params"]["link"] == "fc")
+
+
+def replication_over_ip(data):
+    return data["replication"] != "none" and data["replication_params"]["link"] == "ip"
+
+
+def _bay_id(index):
+    return f"baie{index + 1}"
+
+
+def _empty_bay(index, family=DEFAULT_FAMILY):
+    return {"id": _bay_id(index), "code": f"{FAMILY_PREFIX[family]}{index + 1}", "site": "", "ip": FACTORY_IP,
+            "user": "admin", "password": "", "family": family}
+
+
+def _bays_from_families(families):
+    """Baies d'un preset : code préfixé par famille et numéroté par famille
+    (p. ex. Dorado + Sauvegarde -> DRD1, OP1 ; 2 OceanProtect -> OP1, OP2)."""
+    bays, counters = [], {}
+    for i, fam in enumerate(families):
+        counters[fam] = counters.get(fam, 0) + 1
+        bay = _empty_bay(i, fam)
+        bay["code"] = f"{FAMILY_PREFIX[fam]}{counters[fam]}"
+        bays.append(bay)
+    return bays
+
+
+def bays_from_topology(topology):
+    """{bay_count, replication, bays} d'un preset (défaut si inconnu)."""
+    preset = TOPOLOGIES.get(topology or DEFAULT_TOPOLOGY, TOPOLOGIES[DEFAULT_TOPOLOGY])
+    return {"bay_count": preset["bay_count"], "replication": preset["replication"],
+            "bays": _bays_from_families(preset["families"])}
+
+
+class Project:
+    def __init__(self, path, bays_file, pool_file, naming_file, replication_defaults=None):
+        self.path = path
+        self.bays_file = bays_file
+        self.pool_file = pool_file
+        self.naming_file = naming_file
+        self.replication_defaults = {**REPLICATION_DEFAULTS, **(replication_defaults or {})}
+
+    # ------------------------------------------------------------------
+    # Lecture / migration
+    # ------------------------------------------------------------------
+    def load(self):
+        if os.path.exists(self.path):
+            with open(self.path, encoding="utf-8") as f:
+                data = json.load(f)
+        else:
+            data = self._from_legacy()
+            self._write(data)
+        return self._normalize(data)
+
+    def _from_legacy(self):
+        bays = BayRegistry(self.bays_file).load()
+        naming = NamingConfig(self.naming_file).load()
+        pools = IPPoolRegistry(self.pool_file).summary()
+        project_bays = []
+        for i, (bay_id, b) in enumerate(list(bays.items())[:MAX_BAYS]):
+            project_bays.append({
+                "id": _bay_id(i),
+                "code": naming["bay"] if i == 0 and naming["bay"] else f"DRD{i + 1}",
+                "site": naming["site"],
+                "ip": b["ip"], "user": b.get("user", "admin"), "password": b.get("password", ""),
+            })
+        return {
+            "name": "",
+            "bay_count": max(1, len(project_bays)),
+            "replication": "hypermetro" if len(project_bays) > 1 else "none",
+            "common": {
+                "ntp": [], "dns": [], "mtu": DoradoAPI.DEFAULT_LIF_MTU,
+                "naming_template": naming["template"] or DEFAULT_TEMPLATE,
+                "networks": {role: {"range": p["range"], "gateway": ""} for role, p in pools.items()},
+            },
+            "bays": project_bays,
+            "replication_params": dict(self.replication_defaults),
+        }
+
+    def _normalize(self, data):
+        data = copy.deepcopy(data)
+        common = data.setdefault("common", {})
+        common.setdefault("ntp", [])
+        common.setdefault("dns", [])
+        common.setdefault("mtu", DoradoAPI.DEFAULT_LIF_MTU)
+        common.setdefault("naming_template", DEFAULT_TEMPLATE)
+        common.setdefault("pool_name", DEFAULT_POOL_NAME)
+        common.setdefault("pool_raid", DEFAULT_POOL_RAID)
+        networks = common.setdefault("networks", {})
+        for role in NETWORK_ROLES:
+            networks.setdefault(role, {"range": "", "gateway": ""}).setdefault("vlan", "")
+        if not isinstance(common.get("protocols"), list) or not common["protocols"]:
+            # Projets antérieurs : déduits des plages de service renseignées.
+            common["protocols"] = [r for r in IP_ACCESS_PROTOCOLS if networks[r].get("range")] or ["iscsi"]
+        bays = data.setdefault("bays", [])
+        for b in bays:
+            if b.get("family") not in FAMILY_PREFIX:
+                b["family"] = DEFAULT_FAMILY
+        while len(bays) < MAX_BAYS:
+            bays.append(_empty_bay(len(bays)))
+        data.setdefault("hosts", [])
+        data.setdefault("lun_groups", [])
+        data.setdefault("name", "")
+        data.setdefault("bay_count", 1)
+        data.setdefault("replication", "none")
+        if data.get("network") not in NETWORK_VENDORS:
+            data["network"] = DEFAULT_NETWORK
+        data["network_params"] = {**NETWORK_DEFAULTS, **data.get("network_params", {})}
+        data["replication_params"] = {**self.replication_defaults, **data.get("replication_params", {})}
+        if data["replication_params"]["link"] not in REPLICATION_LINKS:
+            data["replication_params"]["link"] = "ip"
+        data["quorum_host"] = {**QUORUM_HOST_DEFAULTS, **data.get("quorum_host", {})}
+        data.setdefault("quorum_secrets", {})
+        return data
+
+    def active_bays(self, data=None):
+        data = data or self.load()
+        return data["bays"][: data["bay_count"]]
+
+    def public(self):
+        """Pour l'UI : sans les mots de passe, avec l'état des pools."""
+        data = self.load()
+        for b in data["bays"]:
+            b["has_password"] = bool(b.pop("password", ""))
+        summary = IPPoolRegistry(self.pool_file).summary()
+        for role, net in data["common"]["networks"].items():
+            p = summary.get(role)
+            net["allocated"] = p["allocated"] if p else 0
+            net["total"] = p["total"] if p else 0
+            net["netmask"] = p["netmask"] if p else None
+        data["replication_types"] = REPLICATION_TYPES
+        data["raid_choices"] = [{"value": v, "label": l} for v, l in RAID_CHOICES]
+        np = data["network_params"]
+        np["has_password"] = bool(np.pop("password", ""))
+        secrets = data.pop("quorum_secrets", {})
+        data["quorum_host"].update({f"has_{k}": bool(secrets.get(k)) for k in QUORUM_SECRETS})
+        return data
+
+    def naming_for(self, bay_id):
+        data = self.load()
+        bay = next((b for b in data["bays"] if b["id"] == bay_id), data["bays"][0])
+        return {"site": bay["site"], "bay": bay["code"], "template": data["common"]["naming_template"]}
+
+    def hosts(self):
+        return self.load()["hosts"]
+
+    def save_hosts(self, hosts):
+        """Liste complète des hosts déclarés (onglet Hosts de la page baie)."""
+        data = self.load()
+        data["hosts"] = validate_hosts(hosts, [b["id"] for b in self.active_bays(data)], data["replication"])
+        self._write(data)
+        return data["hosts"]
+
+    def lun_groups(self):
+        return self.load()["lun_groups"]
+
+    def save_lun_groups(self, groups):
+        """Liste complète des groupes de LUN (onglet LUN de la page baie)."""
+        data = self.load()
+        data["lun_groups"] = validate_lun_groups(groups, [b["id"] for b in self.active_bays(data)],
+                                                 data["replication"])
+        self._write(data)
+        return data["lun_groups"]
+
+    def quorum_host(self, include_secrets=True):
+        data = self.load()
+        out = dict(data["quorum_host"])
+        if include_secrets:
+            out.update({k: data["quorum_secrets"].get(k, "") for k in QUORUM_SECRETS})
+        else:
+            out.update({f"has_{k}": bool(data["quorum_secrets"].get(k)) for k in QUORUM_SECRETS})
+        return out
+
+    def save_quorum_host(self, body):
+        """Machine quorum (page HyperMetro). Un secret vide conserve l'actuel ;
+        `clear_<secret>` l'efface."""
+        data = self.load()
+        qh = data["quorum_host"]
+        mode = body.get("quorum_mode") or "local"
+        if mode not in ("local", "ssh"):
+            raise ProjectError(f"Mode inconnu : {mode}")
+        qh["quorum_mode"] = mode
+        for k in ("quorum_ssh_host", "quorum_ssh_user", "quorum_dir"):
+            if k in body:
+                qh[k] = str(body.get(k) or "").strip() or QUORUM_HOST_DEFAULTS[k]
+        try:
+            port = int(body.get("quorum_ssh_port") or 22)
+        except (TypeError, ValueError):
+            raise ProjectError("Port SSH invalide")
+        if not 1 <= port <= 65535:
+            raise ProjectError("Port SSH invalide")
+        qh["quorum_ssh_port"] = str(port)
+        qh["quorum_sudo"] = "1" if body.get("quorum_sudo") in (True, "1", "on", "true") else "0"
+        if not qh["quorum_dir"].startswith("/"):
+            raise ProjectError("Dossier d'installation : chemin absolu attendu")
+        for k in QUORUM_SECRETS:
+            if body.get(f"clear_{k}"):
+                data["quorum_secrets"].pop(k, None)
+            elif body.get(k):
+                data["quorum_secrets"][k] = body[k] if k == "quorum_ssh_key" else str(body[k])
+        if mode == "ssh":
+            if not qh["quorum_ssh_host"] or not qh["quorum_ssh_user"]:
+                raise ProjectError("Serveur quorum SSH : hôte et utilisateur requis")
+            if not any(data["quorum_secrets"].get(k) for k in QUORUM_SECRETS):
+                raise ProjectError("Serveur quorum SSH : mot de passe ou clé privée requis")
+        self._write(data)
+        return self.quorum_host(include_secrets=False)
+
+    def replication_params(self):
+        return self.load()["replication_params"]
+
+    # ------------------------------------------------------------------
+    # Enregistrement
+    # ------------------------------------------------------------------
+    def set_license(self, bay_id, filename, esn):
+        """Associe un fichier de licence (déjà déposé) et son ESN à une baie du projet."""
+        data = self.load()
+        bay = next((b for b in data["bays"] if b["id"] == bay_id), None)
+        if bay is None:
+            raise ProjectError(f"Baie inconnue : {bay_id}")
+        for other in data["bays"][: data["bay_count"]]:
+            if other["id"] != bay_id and (other.get("license") or {}).get("esn") == esn:
+                raise ProjectError(f"Cette licence (ESN {esn}) est déjà associée à {other.get('code') or other['id']}")
+        if filename:
+            bay["license"] = {"file": filename, "esn": esn}
+        else:
+            bay.pop("license", None)
+        self._write(data)
+        return data
+
+    def save(self, body):
+        current = self.load()
+        data = self._validate(body, current)
+        self._sync_pools(current, data)
+        self._write(data)
+        self._sync_bays(data)
+        return data
+
+    def _validate(self, body, current):
+        data = copy.deepcopy(current)
+        data["name"] = str(body.get("name") or "").strip()
+        try:
+            data["bay_count"] = int(body.get("bay_count") or 1)
+        except (TypeError, ValueError):
+            raise ProjectError("Nombre de baies invalide")
+        if not 1 <= data["bay_count"] <= MAX_BAYS:
+            raise ProjectError(f"Nombre de baies : 1 à {MAX_BAYS}")
+        replication = body.get("replication") or "none"
+        if replication not in REPLICATION_TYPES:
+            raise ProjectError(f"Type de réplication inconnu : {replication}")
+        if replication != "none" and data["bay_count"] < 2:
+            raise ProjectError("La réplication nécessite deux baies")
+        data["replication"] = replication
+        if "network" in body:
+            if body["network"] not in NETWORK_VENDORS:
+                raise ProjectError(f"Réseau de stockage inconnu : {body['network']}")
+            data["network"] = body["network"]
+        if isinstance(body.get("network_params"), dict):
+            src, np = body["network_params"], data["network_params"]
+            np["user"] = str(src.get("user") or np["user"]).strip()
+            np["peer_link"] = ",".join(p.strip() for p in str(src.get("peer_link") or np["peer_link"]).split(",") if p.strip())
+            if src.get("password"):
+                np["password"] = _check_switch_password(src["password"])
+        if data["network"] == "huawei" and len(data["network_params"]["user"]) < 6:
+            raise ProjectError("Compte des switchs : 6 caractères minimum (« admin » est refusé par le switch)")
+
+        common = body.get("common") or {}
+        dc = data["common"]
+        dc["ntp"] = _servers(common.get("ntp"), 2, "NTP")
+        dc["dns"] = _servers(common.get("dns"), 3, "DNS")
+        try:
+            dc["mtu"] = int(common.get("mtu") or DoradoAPI.DEFAULT_LIF_MTU)
+        except (TypeError, ValueError):
+            raise ProjectError("MTU invalide")
+        if not 1280 <= dc["mtu"] <= 9000:
+            raise ProjectError(f"MTU {dc['mtu']} hors plage [1280,9000]")
+        dc["naming_template"] = str(common.get("naming_template") or "").strip() or DEFAULT_TEMPLATE
+        pool_name = str(common.get("pool_name") or "").strip() or DEFAULT_POOL_NAME
+        if not re.fullmatch(POOL_NAME_RE, pool_name):
+            raise ProjectError("Nom du storage pool : 1 à 31 caractères parmi lettres, chiffres, _ - .")
+        dc["pool_name"] = pool_name
+        raid = str(common.get("pool_raid") or DEFAULT_POOL_RAID)
+        if raid not in {v for v, _ in RAID_CHOICES}:
+            raise ProjectError(f"Niveau RAID non proposé : {raid}")
+        dc["pool_raid"] = raid
+        if "protocols" in common:
+            protocols = [p for p in ACCESS_PROTOCOLS if p in (common.get("protocols") or [])]
+            if not protocols:
+                raise ProjectError("Protocole d'accès des hosts : en cocher au moins un (iSCSI, NFS, CIFS ou FC)")
+            dc["protocols"] = protocols
+        for role in NETWORK_ROLES:
+            net = (common.get("networks") or {}).get(role) or {}
+            ip_range = str(net.get("range") or "").strip()
+            gateway = str(net.get("gateway") or "").strip()
+            if gateway:
+                _check_ip(gateway, f"Passerelle {role}")
+            if ip_range:
+                try:
+                    next(iter(_parse_range(ip_range)), None)
+                except (ValueError, IPPoolError) as e:
+                    raise ProjectError(f"Plage {role} invalide : {e}")
+            vlan = str(net.get("vlan") or "").strip()
+            if vlan and (not vlan.isdigit() or not 1 <= int(vlan) <= 4094):
+                raise ProjectError(f"VLAN {role} : nombre entre 1 et 4094")
+            dc["networks"][role] = {"range": ip_range, "gateway": gateway, "vlan": vlan}
+        # Vérifié avant toute écriture pour ne pas appliquer une partie des plages.
+        pools = IPPoolRegistry(self.pool_file)
+        for role, net in dc["networks"].items():
+            allocated = pools.allocations(role)
+            if not net["range"] and pools.has_pool(role) and allocated:
+                raise ProjectError(f"Plage {role} : {len(allocated)} IP déjà allouée(s), la plage ne peut pas être retirée")
+
+        incoming = body.get("bays") or []
+        for i, bay in enumerate(data["bays"]):
+            src = incoming[i] if i < len(incoming) else {}
+            bay["code"] = str(src.get("code", bay["code"]) or "").strip()
+            bay["site"] = str(src.get("site", bay["site"]) or "").strip()
+            bay["ip"] = str(src.get("ip", bay["ip"]) or "").strip()
+            bay["user"] = str(src.get("user", bay["user"]) or "").strip() or "admin"
+            if src.get("family") in FAMILY_PREFIX:
+                bay["family"] = src["family"]
+            if src.get("password"):
+                bay["password"] = src["password"]
+            if i < data["bay_count"]:
+                label = f"Baie {i + 1}"
+                _check_ip(bay["ip"], f"{label} : IP d'accès")
+                if not bay["code"]:
+                    raise ProjectError(f"{label} : code baie requis (jeton {{BAY}} de la nomenclature)")
+                if not bay["password"]:
+                    raise ProjectError(f"{label} : mot de passe requis")
+        # Deux baies d'usine sur 192.168.128.101 : admis, le déroulé les
+        # départage par ARP + ESN de la licence (cf app/preflight.py).
+        if (data["bay_count"] == 2 and data["bays"][0]["ip"] == data["bays"][1]["ip"]
+                and data["bays"][0]["ip"] != FACTORY_IP):
+            raise ProjectError("Les deux baies ont la même IP d'accès : seule l'IP d'usine "
+                               f"{FACTORY_IP} peut être partagée (baies départagées par ARP et ESN)")
+
+        params = body.get("replication_params") or {}
+        rp = data["replication_params"]
+        for key in REPLICATION_DEFAULTS:
+            if key in params:
+                rp[key] = str(params[key] or "").strip() or self.replication_defaults[key]
+        if rp["link"] not in REPLICATION_LINKS:
+            raise ProjectError(f"Lien de réplication inconnu : {rp['link']}")
+        if replication == "hypermetro" and rp["quorum_ip"]:
+            _check_ip(rp["quorum_ip"], "IP du serveur quorum")
+        return data
+
+    def _sync_pools(self, current, data):
+        """Plages déclarées -> pools d'allocation. Une plage vidée supprime
+        le pool seulement s'il n'a encore rien alloué."""
+        pools = IPPoolRegistry(self.pool_file)
+        summary = pools.summary()
+        for role, net in data["common"]["networks"].items():
+            existing = summary.get(role)
+            try:
+                if net["range"] and (not existing or existing["range"] != net["range"]):
+                    pools.define_pool(role, net["range"])
+                elif not net["range"] and existing:
+                    pools.delete_pool(role)
+            except IPPoolError as e:
+                raise ProjectError(f"Plage {role} : {e}")
+            except ValueError as e:
+                raise ProjectError(f"Plage {role} invalide : {e}")
+
+    def _sync_bays(self, data):
+        registry = BayRegistry(self.bays_file)
+        registry._save({
+            b["id"]: {"label": f"{b['code']} ({b['ip']})", "ip": b["ip"], "user": b["user"],
+                      "password": b["password"]}
+            for b in self.active_bays(data)
+        })
+
+    def _write(self, data):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        tmp_path = f"{self.path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_path, self.path)
+
+    # ------------------------------------------------------------------
+    # Avancement d'une baie (tableau de bord de l'accueil, lecture seule)
+    # ------------------------------------------------------------------
+    def bay_progress(self, bay_id):
+        data = self.load()
+        bay = next((b for b in self.active_bays(data) if b["id"] == bay_id), None)
+        if bay is None:
+            raise KeyError(f"Baie inconnue : {bay_id}")
+        common = data["common"]
+        steps = []
+        try:
+            with DoradoAPI(bay["ip"], bay["user"], bay["password"]) as api:
+                system = api.get_system_info()
+                try:
+                    licensed = bool(api.get_active_license())
+                except DoradoAPIError:
+                    licensed = None
+                steps.append(_step("license", "Licence", licensed, "active" if licensed else "aucune licence active"))
+
+                pools = api.get_storage_pools() or []
+                steps.append(_step("pool", "Storage pool", bool(pools),
+                                   ", ".join(p["NAME"] for p in pools) or "aucun pool"))
+
+                ntp_conf = (api.get_ntp() or [{}])[0]
+                ntp = [s for s in (ntp_conf.get("CMO_SYS_NTP_CLNT_CONF_SERVER_IP") or "").split(",") if s]
+                ntp_step = _compare_step("ntp", "NTP", ntp, common["ntp"])
+                if ntp and ntp_conf.get("CMO_SYS_NTP_CLNT_CONF_SWITCH") != "1":
+                    ntp_step.update(state="diff", detail=ntp_step["detail"] + " (désactivé)")
+                steps.append(ntp_step)
+
+                dns_conf = api.get_dns() or {}
+                try:
+                    dns = [s for s in json.loads(dns_conf.get("ADDRESS") or "[]") if s]
+                except ValueError:
+                    dns = []
+                steps.append(_compare_step("dns", "DNS", dns, common["dns"]))
+
+                lifs = api.get_lifs() or []
+                roles = {}
+                for lif in lifs:
+                    roles.setdefault(_service_role_label(lif), []).append(lif)
+                mgmt = [l.get("IPV4ADDR") for l in roles.get("management", [])]
+                mgmt_done = bool(mgmt) and not any(ip.startswith("192.168.128.") for ip in mgmt)
+                steps.append(_step("mgmt", "Management", mgmt_done,
+                                   ", ".join(mgmt) + (" (IP usine)" if not mgmt_done and mgmt else "")))
+                service = {r: len(v) for r, v in roles.items() if r not in ("management", "replication", "maintenance")}
+                if ip_service_roles(data) or service:
+                    steps.append(_step("service", "LIF service", bool(service),
+                                       ", ".join(f"{n} {r}" for r, n in sorted(service.items())) or "aucune"))
+                if "fc" in data["common"]["protocols"] or not replication_over_ip(data) and data["replication"] != "none":
+                    try:
+                        fc_ports = api.get_fc_ports() or []
+                        up = sum(p.get("RUNNINGSTATUS") == "10" for p in fc_ports)
+                        steps.append(_step("fc", "Ports FC", up > 0, f"{up}/{len(fc_ports)} up"))
+                    except DoradoAPIError:
+                        steps.append(_step("fc", "Ports FC", None, "lecture impossible"))
+                if replication_over_ip(data):
+                    repl = len(roles.get("replication", []))
+                    steps.append(_step("replication", "LIF réplication", repl > 0, f"{repl} LIF"))
+                expected = [h["name"] for h in data["hosts"] if bay_id in h["bays"]]
+                try:
+                    present = {h["NAME"] for h in api.get_hosts()}
+                except DoradoAPIError:
+                    present = None
+                if present is None:
+                    steps.append(_step("hosts", "Hosts", None, "lecture impossible"))
+                elif expected:
+                    missing = [n for n in expected if n not in present]
+                    steps.append(_step("hosts", "Hosts", not missing,
+                                       f"{len(expected) - len(missing)}/{len(expected)} déclarés présents"
+                                       + (f" (manque {', '.join(missing[:3])}{'…' if len(missing) > 3 else ''})" if missing else "")))
+                else:
+                    steps.append(_step("hosts", "Hosts", bool(present),
+                                       f"{len(present)} host(s) sur la baie, aucun déclaré dans le projet"))
+                expected_luns = [l["name"] for g in data["lun_groups"] if bay_id in g["bays"] for l in g["luns"]]
+                if expected_luns:
+                    try:
+                        present_luns = {l["NAME"] for l in api.get_luns()}
+                        missing = [n for n in expected_luns if n not in present_luns]
+                        steps.append(_step("luns", "LUN", not missing,
+                                           f"{len(expected_luns) - len(missing)}/{len(expected_luns)} déclarées présentes"))
+                    except DoradoAPIError:
+                        steps.append(_step("luns", "LUN", None, "lecture impossible"))
+            return {
+                "bay": bay_id, "reachable": True,
+                "system": {"esn": system.get("ID"), "name": system.get("NAME"),
+                           "model": system.get("productModeString"),
+                           "version": system.get("pointRelease") or system.get("PRODUCTVERSION"),
+                           "health_ok": system.get("HEALTHSTATUS") == "1"},
+                "steps": steps,
+            }
+        except Exception as e:  # baie injoignable, identifiants faux...
+            return {"bay": bay_id, "reachable": False, "error": str(e), "steps": steps}
+
+
+def _step(key, label, done, detail=""):
+    return {"key": key, "label": label, "state": "unknown" if done is None else ("done" if done else "todo"),
+            "detail": detail}
+
+
+def _compare_step(key, label, actual, expected):
+    """done = conforme au projet ; diff = configuré mais différent ; todo = rien."""
+    detail = ", ".join(actual) or "non configuré"
+    if not actual:
+        return _step(key, label, False, detail)
+    if expected and set(actual) != set(expected):
+        return {"key": key, "label": label, "state": "diff",
+                "detail": f"{detail} (projet : {', '.join(expected)})"}
+    return _step(key, label, True, detail)
+
+
+def _servers(values, maximum, label):
+    servers = [str(v).strip() for v in (values or []) if v and str(v).strip()]
+    if len(servers) > maximum:
+        raise ProjectError(f"{label} : {maximum} serveurs maximum")
+    return servers
+
+
+def _check_switch_password(pwd):
+    """Politique des comptes administrateurs Huawei YunShan : 8 à 16 caractères,
+    chiffre, minuscule, majuscule et caractère spécial."""
+    classes = [r"\d", r"[a-z]", r"[A-Z]", r"[^0-9a-zA-Z]"]
+    if not 8 <= len(pwd) <= 16 or not all(re.search(c, pwd) for c in classes):
+        raise ProjectError("Mot de passe des switchs : 8 à 16 caractères avec chiffre, minuscule, "
+                           "majuscule et caractère spécial (politique Huawei)")
+    if " " in pwd or "?" in pwd:
+        raise ProjectError("Mot de passe des switchs : ni espace ni « ? » (interprétés par la CLI)")
+    return pwd
+
+
+def _check_ip(value, label):
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        raise ProjectError(f"{label} invalide : {value or '(vide)'}")

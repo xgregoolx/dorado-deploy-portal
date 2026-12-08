@@ -1,0 +1,15 @@
+#show hyper_metro_domain general domain_id=c40d964ca40f0102
+
+  ID                          : c40d964ca40f0102 
+  Name                        : HM_Domain_1     
+  Running Status              : Normal          
+  Description                 : --              
+  Remote Device ID            : 0               
+  Remote Device Name          : Huawei.Storage  
+  Quorum Server ID            : 0               
+  Quorum Server Name          : quorum_lab      
+  Quorum Mode                 : Quorum Server   
+  Is Arb Opt Switch           : --              
+  Standby Quorum ID           : --              
+  Standby Quorum Server Name  : --              
+  Close Quick TakeOver Switch : off             

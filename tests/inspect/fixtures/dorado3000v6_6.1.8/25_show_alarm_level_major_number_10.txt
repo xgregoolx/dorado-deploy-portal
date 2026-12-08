@@ -1,0 +1,6 @@
+#show alarm level=major number=10
+  Sequence      Level          Occurred On                    Name                    ID          Alarm Object Type  
+  ------------  -------------  -----------------------------  ----------------------  ----------  -----------------  
+  609           Major          2026-10-16/10:05:15 UTC+02:00  A Port Is Disconnected  0xF0060004  6                  
+#exit
+Are you sure to exit?(y/n): 

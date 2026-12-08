@@ -1,0 +1,5 @@
+#show disk_domain general
+
+  ID  Name            Health Status  Running Status  Total Capacity  Free Capacity  Hot Spare Capacity  Used Hot Spare Capacity  
+  --  --------------  -------------  --------------  --------------  -------------  ------------------  -----------------------  
+  0   StoragePool001  Normal         Online                37.550TB       34.419TB             3.129TB                   0.000B  

@@ -1,0 +1,17 @@
+#show system general
+
+  System Name                 : Huawei.Storage               
+  Health Status               : Normal                       
+  Running Status              : Normal                       
+  Total Capacity              : 200.000TB                    
+  SN                          : 2102353YTFTUN5910003         
+  Location                    :                              
+  Product Model               : OceanStor Dorado 3000 V6     
+  Product Version             : 6.1.8.SPH50                  
+  High Water Level(%)         : 80                           
+  Low Water Level(%)          : 20                           
+  WWN                         : 2100c40d964ca40f             
+  Time                        : 2026-10-29/15:39:17 UTC+01:00 
+  Patch Version               :                              
+  Description                 :                              
+  OceanStor OS Kernel Version : 1.1.1.0                      

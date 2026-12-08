@@ -1,0 +1,381 @@
+import { KeyRound } from "lucide-react";
+import { ACCESS_PROTOCOLS, NETWORK_ROLES, type AccessProtocol, type ReplicationLink, type ReplicationType } from "@/api/types";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Segmented } from "@/components/ui/segmented";
+import { useT } from "@/i18n";
+import { cn, fmt } from "@/lib/utils";
+import type { Draft } from "./draft";
+import { namingPreview, networkRelevant } from "./draft";
+import { NetworkChoice } from "./NewProjectDialog";
+import { Field } from "./Field";
+import { Section } from "./Section";
+
+export type Update = (change: (draft: Draft) => void) => void;
+interface SectionProps {
+  draft: Draft;
+  update: Update;
+}
+
+export function SiteSection({ draft, update, backupFamily = false }: SectionProps & { backupFamily?: boolean }) {
+  const t = useT();
+  const single = draft.bay_count < 2;
+  const hint = backupFamily ? t.replication.hint.backup : single ? t.replication.hint.single : t.replication.hint[draft.replication];
+  return (
+    <Section id="site" title={t.project.site.title}>
+      <div className="grid gap-5 md:grid-cols-3">
+        <Field
+          label={t.project.site.name}
+          placeholder={t.project.site.namePlaceholder}
+          value={draft.name}
+          onChange={(e) => update((d) => void (d.name = e.target.value))}
+        />
+        <div className="flex flex-col gap-1.5">
+          <Label>{t.project.site.bayCount}</Label>
+          <Segmented
+            ariaLabel={t.project.site.bayCount}
+            value={String(draft.bay_count) as "1" | "2"}
+            onChange={(v) =>
+              update((d) => {
+                d.bay_count = Number(v);
+                if (d.bay_count < 2) d.replication = "none";
+              })
+            }
+            options={[
+              { value: "1", label: t.project.site.bays.one },
+              { value: "2", label: t.project.site.bays.two },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>{t.project.site.replication}</Label>
+          <Segmented<ReplicationType>
+            ariaLabel={t.project.site.replication}
+            value={draft.replication}
+            onChange={(v) => update((d) => void (d.replication = v))}
+            options={[
+              { value: "none", label: t.replication.none },
+              { value: "hypermetro", label: t.replication.hypermetro, disabled: single || backupFamily },
+              { value: "hyperreplication", label: t.replication.hyperreplication, disabled: single },
+            ]}
+          />
+          <p className="text-xs text-muted-foreground">{hint}</p>
+        </div>
+        <NetworkChoice value={draft.network} onChange={(v) => update((d) => void (d.network = v))} />
+      </div>
+    </Section>
+  );
+}
+
+export function BaysSection({ draft, update, hasPassword }: SectionProps & { hasPassword: boolean[] }) {
+  const t = useT();
+  return (
+    <Section id="bays" title={t.project.bays.title} description={t.project.bays.hint} delay={0.04}>
+      <div className="grid gap-4 md:grid-cols-2">
+        {draft.bays.map((bay, i) => {
+          const off = i >= draft.bay_count;
+          const set = (field: "code" | "site" | "ip" | "user" | "password") => (e: React.ChangeEvent<HTMLInputElement>) =>
+            update((d) => {
+              const target = d.bays[i];
+              if (target) target[field] = e.target.value;
+            });
+          return (
+            <fieldset
+              key={i}
+              disabled={off}
+              className={cn("rounded-lg border bg-muted/30 p-4 transition-opacity", off && "opacity-45")}
+            >
+              <legend className="flex items-center gap-2 px-1 text-[13px] font-semibold">
+                {fmt(t.project.bays.bay, { n: i + 1 })}
+                <Badge variant="secondary">{bay.family === "oceanprotect" ? "OceanProtect" : "Dorado"}</Badge>
+                {off && <Badge variant="outline">{t.project.bays.inactive}</Badge>}
+              </legend>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label={t.project.bays.code} value={bay.code} onChange={set("code")} />
+                <Field label={t.project.bays.site} value={bay.site} onChange={set("site")} />
+                <Field label={t.project.bays.ip} value={bay.ip} onChange={set("ip")} mono inputMode="decimal" className="col-span-2" />
+                <Field label={t.project.bays.user} value={bay.user} onChange={set("user")} autoComplete="off" />
+                <Field
+                  label={
+                    <span className="flex items-center gap-1">
+                      <KeyRound className="size-3" />
+                      {t.project.bays.password}
+                    </span>
+                  }
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={hasPassword[i] ? t.project.bays.passwordKept : t.project.bays.passwordRequired}
+                  value={bay.password}
+                  onChange={set("password")}
+                />
+              </div>
+            </fieldset>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+/** Niveaux RAID proposés pour le pool (cf app/base_config.py RAID_CHOICES). */
+const POOL_RAIDS = ["2", "5", "11"];
+
+export function CommonSection({ draft, update }: SectionProps) {
+  const t = useT();
+  const list = (key: "ntp" | "dns", i: number) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    update((d) => void (d.common[key][i] = e.target.value));
+  return (
+    <Section id="common" title={t.project.common.title} delay={0.08}>
+      <div className="grid gap-5 md:grid-cols-3">
+        <ProtocolsField draft={draft} update={update} />
+        <div className="flex flex-col gap-2">
+          <Label>{t.project.common.ntp}</Label>
+          {draft.common.ntp.map((v, i) => (
+            <Input key={i} value={v} onChange={list("ntp", i)} className="font-mono text-[13px]" placeholder={i === 0 ? "10.0.0.1" : ""} inputMode="decimal" />
+          ))}
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label>{t.project.common.dns}</Label>
+          {draft.common.dns.map((v, i) => (
+            <Input key={i} value={v} onChange={list("dns", i)} className="font-mono text-[13px]" placeholder={i === 0 ? "10.0.0.53" : ""} inputMode="decimal" />
+          ))}
+        </div>
+        <Field
+          label={t.project.common.mtu}
+          hint={t.project.common.mtuHint}
+          type="number"
+          min={1280}
+          max={9000}
+          className="max-w-56"
+          value={draft.common.mtu}
+          onChange={(e) => update((d) => void (d.common.mtu = Number(e.target.value)))}
+        />
+        <Field
+          label={t.project.common.poolName}
+          hint={t.project.common.poolHint}
+          value={draft.common.pool_name}
+          onChange={(e) => update((d) => void (d.common.pool_name = e.target.value))}
+          mono
+          maxLength={31}
+        />
+        <div className="flex flex-col gap-1.5 md:col-span-2">
+          <Label>{t.project.common.poolRaid}</Label>
+          <Segmented<string>
+            ariaLabel={t.project.common.poolRaid}
+            value={draft.common.pool_raid}
+            onChange={(v) => update((d) => void (d.common.pool_raid = v))}
+            options={POOL_RAIDS.map((v) => ({ value: v, label: (t.config.pool.raidLabels as Record<string, string>)[v] ?? v }))}
+            className="max-w-md"
+          />
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+const PROTOCOL_LABEL: Record<AccessProtocol, string> = { iscsi: "iSCSI", nfs: "NFS", cifs: "CIFS", fc: "FC" };
+
+/** Protocoles d'accès des hosts : pilotent les réseaux demandés et les étapes du déroulé. */
+function ProtocolsField({ draft, update }: SectionProps) {
+  const t = useT();
+  const c = t.project.common;
+  const toggle = (proto: AccessProtocol, on: boolean) =>
+    update((d) => {
+      const set = new Set(d.common.protocols);
+      if (on) set.add(proto);
+      else set.delete(proto);
+      d.common.protocols = ACCESS_PROTOCOLS.filter((x) => set.has(x));
+    });
+  return (
+    <div className="flex flex-col gap-2 md:col-span-3">
+      <Label>{c.protocols}</Label>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {ACCESS_PROTOCOLS.map((proto) => (
+          <label key={proto} className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
+              checked={draft.common.protocols.includes(proto)}
+              onCheckedChange={(v) => toggle(proto, v === true)}
+            />
+            {PROTOCOL_LABEL[proto]}
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {draft.common.protocols.length ? (draft.common.protocols.includes("fc") ? c.protocolsFc : c.protocolsHint) : c.protocolsNone}
+      </p>
+    </div>
+  );
+}
+
+export function NetworksSection({ draft, update, usage }: SectionProps & { usage: Record<string, { allocated: number; total: number; netmask: string | null }> }) {
+  const t = useT();
+  // Switchs Huawei : VLAN où le déroulé met les ports Dorado de chaque réseau.
+  const vlans = draft.network === "huawei";
+  const cols = vlans ? "md:grid-cols-[8rem_1fr_11rem_5rem_8rem_6rem]" : "md:grid-cols-[8rem_1fr_11rem_8rem_6rem]";
+  return (
+    <Section id="networks" title={t.project.networks.title} description={t.project.networks.hint + (vlans ? ` ${t.project.networks.vlanHint}` : "")} delay={0.12}>
+      <div className={cn("hidden gap-3 px-1 pb-2 text-xs font-medium text-muted-foreground md:grid", cols)}>
+        <span>{t.project.networks.role}</span>
+        <span>{t.project.networks.range}</span>
+        <span>{t.project.networks.gateway}</span>
+        {vlans && <span>VLAN</span>}
+        <span>{t.project.networks.netmask}</span>
+        <span className="text-right">{t.project.networks.allocated}</span>
+      </div>
+      <div className="flex flex-col gap-3 md:gap-2">
+        {NETWORK_ROLES.filter((role) => networkRelevant(draft, role) || draft.common.networks[role].range).map((role) => {
+          const net = draft.common.networks[role];
+          const u = usage[role];
+          const pct = u && u.total ? (100 * u.allocated) / u.total : 0;
+          return (
+            <div
+              key={role}
+              className={cn("grid grid-cols-2 items-center gap-2 rounded-lg border bg-muted/30 p-3 md:gap-3 md:border-0 md:bg-transparent md:p-1", cols)}
+            >
+              <span className="col-span-2 font-mono text-[13px] font-medium md:col-span-1">{role}</span>
+              <Input
+                aria-label={`${role} · ${t.project.networks.range}`}
+                className="col-span-2 font-mono text-[13px] md:col-span-1"
+                placeholder={t.project.networks.undefined}
+                value={net.range}
+                onChange={(e) => update((d) => void (d.common.networks[role].range = e.target.value))}
+              />
+              <Input
+                aria-label={`${role} · ${t.project.networks.gateway}`}
+                className="font-mono text-[13px]"
+                placeholder={t.project.networks.gateway}
+                value={net.gateway}
+                onChange={(e) => update((d) => void (d.common.networks[role].gateway = e.target.value))}
+              />
+              {vlans &&
+                (role === "management" ? (
+                  <span className="text-xs text-muted-foreground" title={t.project.networks.vlanMgmt}>–</span>
+                ) : (
+                  <Input
+                    aria-label={`${role} · VLAN`}
+                    className="font-mono text-[13px]"
+                    placeholder="VLAN"
+                    inputMode="numeric"
+                    value={net.vlan}
+                    onChange={(e) => update((d) => void (d.common.networks[role].vlan = e.target.value.replace(/\D/g, "").slice(0, 4)))}
+                  />
+                ))}
+              <span className="font-mono text-xs text-muted-foreground">{u?.netmask ?? "–"}</span>
+              <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:justify-end">
+                {u && u.total ? (
+                  <>
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted md:hidden">
+                      <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {u.allocated} / {u.total}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs text-muted-foreground">–</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+export function NamingSection({ draft, update }: SectionProps) {
+  const t = useT();
+  const preview = namingPreview(draft);
+  return (
+    <Section id="naming" title={t.project.naming.title} description={t.project.naming.hint} delay={0.16}>
+      <Input
+        aria-label={t.project.naming.title}
+        className="font-mono text-[13px]"
+        value={draft.common.naming_template}
+        onChange={(e) => update((d) => void (d.common.naming_template = e.target.value))}
+      />
+      <div className="mt-4 overflow-hidden rounded-lg border">
+        <div className="border-b bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">{t.project.naming.preview}</div>
+        <ul className="divide-y">
+          {preview.map((s, i) => (
+            <li key={i} className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:items-center sm:gap-3">
+              <span className="w-56 shrink-0 text-xs text-muted-foreground">
+                {s.bay} · {s.description}
+              </span>
+              <span className="font-mono text-[13px] font-medium [overflow-wrap:anywhere]">{s.name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Section>
+  );
+}
+
+export function ReplicationSection({ draft, update }: SectionProps) {
+  const t = useT();
+  const hm = draft.replication === "hypermetro";
+  const p = t.project.replicationParams;
+  const set = (key: Exclude<keyof Draft["replication_params"], "link">) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    update((d) => void (d.replication_params[key] = e.target.value));
+  return (
+    <Section id="replication" title={p.title} description={p.hint} delay={0.2}>
+      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <div className="flex flex-col gap-1.5 sm:col-span-2 md:col-span-3">
+          <Label>{p.link}</Label>
+          <Segmented<ReplicationLink>
+            ariaLabel={p.link}
+            value={draft.replication_params.link}
+            onChange={(v) => update((d) => void (d.replication_params.link = v))}
+            options={[
+              { value: "ip", label: p.linkIp },
+              { value: "fc", label: p.linkFc },
+            ]}
+            className="max-w-md"
+          />
+          <p className="text-xs text-muted-foreground">{draft.replication_params.link === "fc" ? p.linkFcHint : p.linkIpHint}</p>
+        </div>
+        <Field label={p.remoteUser} value={draft.replication_params.remote_user} onChange={set("remote_user")} />
+        {hm && (
+          <>
+            <Field label={p.domainName} value={draft.replication_params.domain_name} onChange={set("domain_name")} />
+            <Field label={p.quorumIp} value={draft.replication_params.quorum_ip} onChange={set("quorum_ip")} mono inputMode="decimal" />
+            <Field label={p.quorumName} value={draft.replication_params.quorum_name} onChange={set("quorum_name")} />
+            <Field label={p.caCn} value={draft.replication_params.ca_cn} onChange={set("ca_cn")} />
+          </>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+/** Switchs Huawei : compte créé à l'amorçage console et ports du peer-link M-LAG. */
+export function SwitchesSection({ draft, update, hasPassword }: SectionProps & { hasPassword: boolean }) {
+  const t = useT();
+  const s = t.project.switches;
+  const set = (field: "user" | "password" | "peer_link") => (e: React.ChangeEvent<HTMLInputElement>) =>
+    update((d) => void (d.network_params[field] = e.target.value));
+  return (
+    <Section id="switches" title={s.title} description={s.hint} delay={0.1}>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Field label={s.user} hint={s.userHint} value={draft.network_params.user} onChange={set("user")} autoComplete="off" />
+        <Field
+          label={
+            <span className="flex items-center gap-1">
+              <KeyRound className="size-3" />
+              {s.password}
+            </span>
+          }
+          hint={s.passwordHint}
+          type="password"
+          autoComplete="new-password"
+          placeholder={hasPassword ? t.project.bays.passwordKept : t.project.bays.passwordRequired}
+          value={draft.network_params.password}
+          onChange={set("password")}
+        />
+        <Field label={s.peerLink} hint={s.peerLinkHint} value={draft.network_params.peer_link} onChange={set("peer_link")} mono />
+      </div>
+    </Section>
+  );
+}

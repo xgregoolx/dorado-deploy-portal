@@ -1,0 +1,35 @@
+#show controller general|filterColumn include columnList=Controller,Health\sStatus,Running\sStatus,Location,Electronic\sLabel
+
+  Controller       : 0A                                                                                                                                                  
+  Health Status    : Normal                                                                                                                                              
+  Running Status   : Online                                                                                                                                              
+  Location         : CTE0.A                                                                                                                                              
+  Electronic Label : [Board Properties]
+                     BoardType=STL6SPCK29
+                     BarCode=2103050CCJ10N4100051
+                     Item=03050CCJ
+                     Description=Finished Board Unit,PANGEA,STL6SPCK29,NVME Service Processing Controller Unit(Kunpeng920 32 Cores,3*32G Cache,4*10GE,TPM(Outside China))
+                     Manufactured=2022-05-09
+                     VendorName=Huawei
+                     IssueNumber=00
+                     CLEICode=
+                     BOM=
+                     Model=
+                      
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  Controller       : 0B                                                                                                                                                  
+  Health Status    : Normal                                                                                                                                              
+  Running Status   : Online                                                                                                                                              
+  Location         : CTE0.B                                                                                                                                              
+  Electronic Label : [Board Properties]
+                     BoardType=STL6SPCK29
+                     BarCode=2103050CCJ10N4100048
+                     Item=03050CCJ
+                     Description=Finished Board Unit,PANGEA,STL6SPCK29,NVME Service Processing Controller Unit(Kunpeng920 32 Cores,3*32G Cache,4*10GE,TPM(Outside China))
+                     Manufactured=2022-05-09
+                     VendorName=Huawei
+                     IssueNumber=00
+                     CLEICode=
+                     BOM=
+                     Model=
+                      

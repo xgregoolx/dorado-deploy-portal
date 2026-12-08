@@ -1,0 +1,14 @@
+#[developer] show nfs server_info controller=0A
+Max Payload                     : 1048576
+Connection Count                : 0
+Listen Socket Count             : 0
+Reference                       : 1
+Request per connection          : 256
+Send Buffer Size                : 8388608
+Receive Buffer Size             : 8388608
+Age Period                      : 360
+NFS3 Connection Count           : 0
+NFS4 Connection Count           : 0
+NFS4.1 Connection Count         : 0
+NFS4.2 Connection Count         : 0
+ 

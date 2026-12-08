@@ -1,0 +1,5 @@
+#show quorum_server general|filterColumn include columnList=Server\sID,Running\sStatus
+
+  Server ID  Running Status  
+  ---------  --------------  
+  0          Online          

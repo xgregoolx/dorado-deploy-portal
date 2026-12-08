@@ -1,0 +1,2 @@
+#[debug] eam showcablecheck -devm
+Can't Find The Diagnose Cmd.

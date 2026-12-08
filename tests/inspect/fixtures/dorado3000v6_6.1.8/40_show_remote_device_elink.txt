@@ -1,0 +1,5 @@
+#show remote_device elink
+FC Link:
+ISCSI Link:
+#exit
+Are you sure to exit?(y/n): 

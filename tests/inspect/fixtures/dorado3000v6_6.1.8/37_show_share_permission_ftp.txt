@@ -1,0 +1,3 @@
+#show share_permission ftp
+Error: The command is incorrect.
+Suggestion: Collect related information and contact technical support engineers.

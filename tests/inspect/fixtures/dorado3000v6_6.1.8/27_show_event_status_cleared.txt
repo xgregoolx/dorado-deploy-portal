@@ -1,0 +1,6 @@
+#show event status=cleared
+  Sequence      Level          Occurred On                    Recovered On                   Name                            ID            Alarm Object Type  
+  ------------  -------------  -----------------------------  -----------------------------  ------------------------------  ------------  -----------------  
+  118           Warning        2026-10-09/22:34:33 UTC+02:00  2026-10-15/15:13:39 UTC+02:00  NTP Failed To Synchronize Time  0x11C36D0001  50029              
+#exit
+Are you sure to exit?(y/n): 

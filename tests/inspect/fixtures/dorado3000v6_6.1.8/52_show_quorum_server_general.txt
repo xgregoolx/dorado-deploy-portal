@@ -1,0 +1,7 @@
+#show quorum_server general
+
+  Server ID  Server Name  Address      Port   Running Status  Usable Cipher Suites                                                                                                     All Cipher Suites                                                                                                        
+  ---------  -----------  -----------  -----  --------------  -----------------------------------------------------------------------------------------------------------------------  -----------------------------------------------------------------------------------------------------------------------  
+  0          quorum_lab   10.0.10.104  30002  Online          AES256+RSA+SHA256:AES256-GCM-SHA384:AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:@STRENGTH  AES256+RSA+SHA256:AES256-GCM-SHA384:AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:@STRENGTH  
+#exit
+Are you sure to exit?(y/n): 

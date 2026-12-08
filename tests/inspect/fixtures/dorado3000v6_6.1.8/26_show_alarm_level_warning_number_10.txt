@@ -1,0 +1,5 @@
+#show alarm level=warning number=10
+Command executed successfully.
+No matching records.
+#exit
+Are you sure to exit?(y/n): 
