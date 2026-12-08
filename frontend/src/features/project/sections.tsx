@@ -86,7 +86,7 @@ export function BaysSection({ draft, update, hasPassword }: SectionProps & { has
       <div className="grid gap-4 md:grid-cols-2">
         {draft.bays.map((bay, i) => {
           const off = i >= draft.bay_count;
-          const set = (field: "code" | "site" | "ip" | "user" | "password") => (e: React.ChangeEvent<HTMLInputElement>) =>
+          const set = (field: "code" | "site" | "ip" | "user" | "password" | "mgmt_ip_a" | "mgmt_ip_b") => (e: React.ChangeEvent<HTMLInputElement>) =>
             update((d) => {
               const target = d.bays[i];
               if (target) target[field] = e.target.value;
@@ -106,6 +106,23 @@ export function BaysSection({ draft, update, hasPassword }: SectionProps & { has
                 <Field label={t.project.bays.code} value={bay.code} onChange={set("code")} />
                 <Field label={t.project.bays.site} value={bay.site} onChange={set("site")} />
                 <Field label={t.project.bays.ip} value={bay.ip} onChange={set("ip")} mono inputMode="decimal" className="col-span-2" />
+                <Field
+                  label={t.project.bays.mgmtA}
+                  value={bay.mgmt_ip_a}
+                  onChange={set("mgmt_ip_a")}
+                  placeholder={t.project.bays.mgmtAuto}
+                  mono
+                  inputMode="decimal"
+                />
+                <Field
+                  label={t.project.bays.mgmtB}
+                  value={bay.mgmt_ip_b}
+                  onChange={set("mgmt_ip_b")}
+                  placeholder={t.project.bays.mgmtAuto}
+                  mono
+                  inputMode="decimal"
+                />
+                <p className="col-span-2 -mt-1 text-xs text-muted-foreground">{t.project.bays.mgmtHint}</p>
                 <Field label={t.project.bays.user} value={bay.user} onChange={set("user")} autoComplete="off" />
                 <Field
                   label={

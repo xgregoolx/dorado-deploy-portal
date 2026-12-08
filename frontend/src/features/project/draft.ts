@@ -44,7 +44,7 @@ export function draftFromProject(p: Project): Draft {
       protocols: [...p.common.protocols],
       networks,
     },
-    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family, networks: bayNetworks(b.networks) })),
+    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family, mgmt_ip_a: b.mgmt_ip_a ?? "", mgmt_ip_b: b.mgmt_ip_b ?? "", networks: bayNetworks(b.networks) })),
     replication_params: { ...p.replication_params },
   };
 }
@@ -86,6 +86,8 @@ export function toInput(d: Draft): ProjectInput {
       user: b.user.trim(),
       password: b.password,
       ...(b.family ? { family: b.family } : {}),
+      mgmt_ip_a: b.mgmt_ip_a.trim(),
+      mgmt_ip_b: b.mgmt_ip_b.trim(),
       networks: bayNetworks(Object.fromEntries(Object.entries(b.networks).map(([r, n]) => [r, trimNet(n)]))),
     })),
   };

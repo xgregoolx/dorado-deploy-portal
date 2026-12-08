@@ -43,6 +43,9 @@ export interface ProjectBay {
   license?: { file: string; esn: string };
   /** Plages propres à la baie ; range vide = plage commune du projet. */
   networks?: Partial<Record<BayNetworkRole, Network>>;
+  /** IP de management imposées pour les contrôleurs A et B ; vide = prise dans la plage. */
+  mgmt_ip_a?: string;
+  mgmt_ip_b?: string;
 }
 
 export type PreflightLevel = "error" | "warning" | "ok";
@@ -151,6 +154,8 @@ export interface ProjectInput {
     user: string;
     password: string;
     family?: DeviceFamily;
+    mgmt_ip_a: string;
+    mgmt_ip_b: string;
     networks: Record<BayNetworkRole, NetworkInput>;
   }[];
   replication_params: ReplicationParams;

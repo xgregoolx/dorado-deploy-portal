@@ -245,6 +245,9 @@ class Project:
         while len(bays) < MAX_BAYS:
             bays.append(_empty_bay(len(bays)))
         for b in bays:
+            # IP de management imposées par le client (vide : prise dans la plage).
+            b.setdefault("mgmt_ip_a", "")
+            b.setdefault("mgmt_ip_b", "")
             nets = b.setdefault("networks", {})
             for role in BAY_NETWORK_ROLES:
                 nets.setdefault(role, {"range": "", "gateway": "", "vlan": ""})
@@ -475,6 +478,16 @@ class Project:
                 bay["family"] = src["family"]
             if src.get("password"):
                 bay["password"] = src["password"]
+            for ctrl in ("a", "b"):
+                key = f"mgmt_ip_{ctrl}"
+                value = str(src.get(key, bay.get(key, "")) or "").strip()
+                if value:
+                    try:
+                        value = str(ipaddress.IPv4Address(value))
+                    except ValueError:
+                        raise ProjectError(f"{bay['code'] or bay['id']} : IP de management du contrôleur "
+                                           f"{ctrl.upper()} invalide : {value}")
+                bay[key] = value
             for role, net in (src.get("networks") or {}).items():
                 if role in BAY_NETWORK_ROLES:
                     bay["networks"][role] = self._clean_network(net, f"{bay['code'] or bay['id']} {role}")
@@ -491,6 +504,15 @@ class Project:
                 if not net["range"] and pools.has_pool(key) and pools.allocations(key):
                     raise ProjectError(f"Plage {role} de {bay['code']} : {len(pools.allocations(key))} IP déjà "
                                        "allouée(s), la plage ne peut pas être retirée")
+        fixed = [(f"{b['code']} contrôleur {c.upper()}", b[f"mgmt_ip_{c}"])
+                 for b in data["bays"][: data["bay_count"]] for c in ("a", "b") if b[f"mgmt_ip_{c}"]]
+        if data["network"] == "huawei":
+            fixed += [(sw.upper(), data["network_params"][f"{sw}_ip"]) for sw in SWITCH_IDS if data["network_params"].get(f"{sw}_ip")]
+        seen = {}
+        for label, ip in fixed:
+            if ip in seen:
+                raise ProjectError(f"IP de management {ip} saisie deux fois : {seen[ip]} et {label}")
+            seen[ip] = label
         # Deux baies d'usine sur 192.168.128.101 : admis, le déroulé les
         # départage par ARP + ESN de la licence (cf app/preflight.py).
         if (data["bay_count"] == 2 and data["bays"][0]["ip"] == data["bays"][1]["ip"]

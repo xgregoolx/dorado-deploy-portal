@@ -20,7 +20,9 @@ de la sortie d'usine jusqu'au rapport d'installation.
 
 **Baies Dorado** :
 - identification des baies sorties d'usine (même IP 192.168.128.101) par scan
-  ARP et ESN de la licence, puis IP de management définitives ;
+  ARP et ESN de la licence, puis IP de management définitives : prises dans la
+  plage, ou **imposées par le client** contrôleur par contrôleur (section Baies
+  du projet) ;
 - licence, storage pool, NTP, DNS ;
 - interfaces de service (iSCSI, NFS, CIFS) et de réplication, choix des ports
   sur la vue arrière ; ports FC (WWPN à transmettre pour le zoning) ;

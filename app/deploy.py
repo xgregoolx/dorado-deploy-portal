@@ -47,6 +47,21 @@ SUDOERS_LINE = f"{os.environ.get('USER', '<utilisateur>')} ALL=(root) NOPASSWD: 
 SERVICE_ROLES = ("iscsi", "nfs", "cifs", "nfs+cifs")
 
 
+
+def _reserve_fixed(pools, ip, owner, label, note):
+    """Réserve pour `owner` une IP de management saisie dans le projet ; libère
+    l'IP qu'il avait reçue auparavant si elle est différente."""
+    if ip not in pools.addresses("management"):
+        raise StepFailed(f"IP de {label} ({ip}) hors de la plage de management du projet (ou égale à la passerelle)")
+    holder = pools.owner_of(ip)
+    if holder not in (None, owner):
+        raise StepFailed(f"IP de {label} ({ip}) déjà attribuée à {holder}")
+    for a in pools.allocations("management"):
+        if a["owner"] == owner and a["ip"] != ip:
+            pools.release(a["ip"])
+    pools.reserve(ip, "management", owner, note=note)
+    return ip
+
 class StepFailed(Exception):
     pass
 
@@ -256,27 +271,35 @@ class Deployment:
     def _ctx(self):
         return self.state.setdefault("context", {})
 
+    def _reserve_project_ips(self, pools):
+        """Réserve d'avance toutes les IP de management imposées dans le projet
+        (switchs, contrôleurs) : une attribution automatique ne peut pas les
+        prendre avant que leur équipement passe dans le déroulé. Une IP en
+        conflit est laissée : l'étape de son équipement le signalera."""
+        data = self._data()
+        wanted = [(b[f"mgmt_ip_{c}"], f"{b['id']}:ctrl{c.upper()}/MGMT") for b in self.project.active_bays(data)
+                  for c in ("a", "b") if b.get(f"mgmt_ip_{c}")]
+        if data.get("network") == "huawei":
+            wanted += [(data["network_params"][f"{sw}_ip"], f"{sw}:MEth0/0/0") for sw in ("sw1", "sw2")
+                       if data["network_params"].get(f"{sw}_ip")]
+        addresses = set(pools.addresses("management"))
+        for ip, owner in wanted:
+            if ip in addresses and pools.owner_of(ip) is None:
+                pools.reserve(ip, "management", owner, note="IP saisie dans le projet")
+
     def _switch_target(self, sw_id):
         """IP de management (MEth0/0/0) du switch dans le pool de management, masque, nom."""
         pools = IPPoolRegistry(self.project.pool_file)
         mask = (pools.summary().get("management") or {}).get("netmask")
         if not mask:
             raise StepFailed("Masque de management inconnu : déclarer la plage de management en CIDR")
+        self._reserve_project_ips(pools)
         owner = f"{sw_id}:MEth0/0/0"
         mine = [a for a in pools.allocations("management") if a["owner"] == owner]
         fixed = self._data()["network_params"].get(f"{sw_id}_ip")
         if fixed:
             # IP posée à la main sur le switch (projet) : réservée telle quelle.
-            if fixed not in pools.addresses("management"):
-                raise StepFailed(f"IP de {sw_id.upper()} ({fixed}) hors de la plage de management du projet")
-            holder = pools.owner_of(fixed)
-            if holder not in (None, owner):
-                raise StepFailed(f"IP de {sw_id.upper()} ({fixed}) déjà attribuée à {holder}")
-            for a in mine:
-                if a["ip"] != fixed:
-                    pools.release(a["ip"])
-            pools.reserve(fixed, "management", owner, note="switch (IP saisie dans le projet)")
-            ip = fixed
+            ip = _reserve_fixed(pools, fixed, owner, sw_id.upper(), "switch (IP saisie dans le projet)")
         else:
             ip = mine[0]["ip"] if mine else pools.allocate("management", owner=owner, note="switch (déploiement)")
         site = "".join(c for c in (self.project.active_bays(self._data())[0].get("site") or "") if c.isalnum() or c in "-_")
@@ -452,9 +475,17 @@ class Deployment:
         mask = (pools.summary().get("management") or {}).get("netmask")
         if not mask:
             raise StepFailed("Masque de management inconnu : déclarer la plage de management en CIDR (ex. 10.0.10.128/27)")
+        self._reserve_project_ips(pools)
         ips = {}
+        bay = self._bay(bay_id)
         for ctrl in ("A", "B"):
             owner = f"{bay_id}:ctrl{ctrl}/MGMT"
+            fixed = bay.get(f"mgmt_ip_{ctrl.lower()}")
+            if fixed:
+                # IP imposée par le client (projet) : réservée telle quelle.
+                ips[ctrl] = _reserve_fixed(pools, fixed, owner, f"{bay['code']} contrôleur {ctrl}",
+                                           "déploiement (IP saisie dans le projet)")
+                continue
             mine = [a for a in pools.allocations("management") if a["owner"] == owner]
             ips[ctrl] = mine[0]["ip"] if mine else pools.allocate("management", owner=owner, note="déploiement")
         gateway = self._data()["common"]["networks"]["management"].get("gateway") or None

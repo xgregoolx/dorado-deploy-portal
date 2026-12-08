@@ -202,23 +202,36 @@ def _check_gateways(checks, data, pools):
 def _check_switch_ips(checks, data, pools):
     """IP de management saisies pour les switchs : dans la plage, pas prises par autre chose."""
     np = data["network_params"]
+    _check_fixed_mgmt(checks, data, pools, [
+        (f"switch.{sw}.ip", sw.upper(), np.get(f"{sw}_ip"), f"{sw}:MEth0/0/0", "switches",
+         "posée à la main : amorçage console inutile si le switch répond en NETCONF")
+        for sw in ("sw1", "sw2") if np.get(f"{sw}_ip")])
+
+
+def _check_bay_mgmt_ips(checks, data, bays, pools):
+    """IP de management imposées par le client pour les contrôleurs des baies."""
+    _check_fixed_mgmt(checks, data, pools, [
+        (f"bay.{b['id']}.mgmt_{c}", f"{b.get('code') or b['id']} contrôleur {c.upper()}", b.get(f"mgmt_ip_{c}"),
+         f"{b['id']}:ctrl{c.upper()}/MGMT", "bays", "imposée dans le projet")
+        for b in bays for c in ("a", "b") if b.get(f"mgmt_ip_{c}")])
+
+
+def _check_fixed_mgmt(checks, data, pools, items):
     addresses = set(pools.addresses("management"))
-    fixed = [(sw, np.get(f"{sw}_ip")) for sw in ("sw1", "sw2") if np.get(f"{sw}_ip")]
-    for sw, ip in fixed:
+    gateway = (data["common"]["networks"]["management"].get("gateway") or "").strip()
+    for check_id, label, ip, owner, section, note in items:
         holder = pools.owner_of(ip)
-        gateway = (data["common"]["networks"]["management"].get("gateway") or "").strip()
         if ip == gateway:
-            _check(checks, f"switch.{sw}.ip", "error", f"IP de {sw.upper()} = passerelle de management",
-                   f"{ip} est la passerelle du réseau de management.", "switches")
+            _check(checks, check_id, "error", f"IP de {label} = passerelle de management",
+                   f"{ip} est la passerelle du réseau de management.", section)
         elif addresses and ip not in addresses:
-            _check(checks, f"switch.{sw}.ip", "error", f"IP de {sw.upper()} hors plage de management",
-                   f"{ip} n'est pas dans {data['common']['networks']['management'].get('range')}.", "switches")
-        elif holder not in (None, f"{sw}:MEth0/0/0"):
-            _check(checks, f"switch.{sw}.ip", "error", f"IP de {sw.upper()} déjà attribuée",
-                   f"{ip} est attribuée à {holder}.", "switches")
+            _check(checks, check_id, "error", f"IP de {label} hors plage de management",
+                   f"{ip} n'est pas dans {data['common']['networks']['management'].get('range')}.", section)
+        elif holder not in (None, owner):
+            _check(checks, check_id, "error", f"IP de {label} déjà attribuée",
+                   f"{ip} est attribuée à {holder}.", section)
         else:
-            _check(checks, f"switch.{sw}.ip", "ok", f"IP de {sw.upper()}",
-                   f"{ip} (posée à la main : amorçage console inutile si le switch répond en NETCONF).", "switches")
+            _check(checks, check_id, "ok", f"IP de {label}", f"{ip} ({note}).", section)
 
 
 def _check_switches(checks, data):
@@ -365,6 +378,7 @@ def run(project, license_dir, switches_count=0):
         _check_switches(checks, data)
         _check_switch_ips(checks, data, IPPoolRegistry(project.pool_file))
     _check_gateways(checks, data, IPPoolRegistry(project.pool_file))
+    _check_bay_mgmt_ips(checks, data, bays, IPPoolRegistry(project.pool_file))
 
     _check_station(checks, bays)
 
