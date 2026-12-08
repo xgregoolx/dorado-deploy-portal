@@ -12,11 +12,17 @@ import { useT } from "@/i18n";
 import { fmt } from "@/lib/utils";
 import { lifName, portShortName, portSlot } from "./lif-name";
 
-/** Réseau effectif de la baie pour un rôle : sa plage propre si déclarée, sinon la commune (cf app/project.py bay_network). */
-function bayNetwork(project: Project | undefined, bay: string, role: AssignRole) {
+/** Réseau effectif de la baie pour un rôle : sa plage propre si déclarée, sinon la commune ;
+ *  ft = 2 : son 2e sous-réseau (cf app/project.py bay_subnets). range vide = non déclaré. */
+function bayNetwork(project: Project | undefined, bay: string, role: AssignRole, ft = 1) {
   const own = project?.bays.find((b) => b.id === bay)?.networks?.[role as BayNetworkRole];
-  if (own?.range) return { poolKey: `${role}@${bay}`, gateway: own.gateway };
-  return { poolKey: role as string, gateway: project?.common.networks[role as NetworkRole]?.gateway ?? "" };
+  const common = project?.common.networks[role as NetworkRole];
+  if (ft === 2) {
+    if (own?.ft2?.range) return { poolKey: `${role}#2@${bay}`, gateway: own.ft2.gateway, range: own.ft2.range };
+    return { poolKey: `${role}#2`, gateway: common?.ft2?.gateway ?? "", range: common?.ft2?.range ?? "" };
+  }
+  if (own?.range) return { poolKey: `${role}@${bay}`, gateway: own.gateway, range: own.range };
+  return { poolKey: role as string, gateway: common?.gateway ?? "", range: common?.range ?? "" };
 }
 
 /** a.b.c.d + n (null si l'IP est invalide ou déborde). */
@@ -51,7 +57,10 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
   const first = ports[0];
 
   const [role, setRole] = useState<AssignRole>(existing ?? roles[0] ?? "iscsi");
-  const pool = pools?.[bayNetwork(project, bay, role).poolKey];
+  // Sous-réseau : 0 = selon l'IP (adresses imposées) ou le premier, 1, 2 = FT2.
+  const [ft, setFt] = useState(0);
+  const hasFt2 = Boolean(bayNetwork(project, bay, role, 2).range);
+  const pool = pools?.[bayNetwork(project, bay, role, ft === 2 ? 2 : 1).poolKey];
   const [name, setName] = useState(() => (first && naming ? first.lif_name || lifName(naming, role, first) : ""));
   const [mask, setMask] = useState(pool?.netmask ?? "255.255.255.0");
   const [gateway, setGateway] = useState(bayNetwork(project, bay, role).gateway);
@@ -59,13 +68,21 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
   const [mtu, setMtu] = useState(project?.common.mtu ?? 9000);
   const [status, setStatus] = useState<Status>(null);
 
-  const changeRole = (next: AssignRole) => {
-    setRole(next);
-    if (single && first && naming) setName(first.lif_name || lifName(naming, next, first));
-    const nextNet = bayNetwork(project, bay, next);
+  const changeNetwork = (nextRole: AssignRole, nextFt: number) => {
+    const nextNet = bayNetwork(project, bay, nextRole, nextFt === 2 ? 2 : 1);
     const nextPool = pools?.[nextNet.poolKey];
     if (nextPool?.netmask) setMask(nextPool.netmask);
     setGateway(nextNet.gateway);
+  };
+  const changeRole = (next: AssignRole) => {
+    setRole(next);
+    setFt(0);
+    if (single && first && naming) setName(first.lif_name || lifName(naming, next, first));
+    changeNetwork(next, 0);
+  };
+  const changeFt = (next: number) => {
+    setFt(next);
+    changeNetwork(role, next);
   };
 
   // Plusieurs ports : ceux qui ont déjà une LIF sont ignorés.
@@ -91,6 +108,7 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
       gateway: gateway.trim() || null,
       mtu,
       ...(wanted ? { ip: addIp(wanted, i) ?? "" } : {}),
+      ...(hasFt2 && ft ? { subnet: ft } : {}),
     }));
     mutation.mutate(
       {
@@ -139,6 +157,18 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
           {pool ? fmt(a.pool, { role, allocated: pool.allocated, total: pool.total }) : fmt(a.noPool, { role })}
         </p>
       </div>
+
+      {hasFt2 && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="assign-subnet">{a.subnet}</Label>
+          <Select id="assign-subnet" value={String(ft)} onChange={(e) => changeFt(Number(e.target.value))}>
+            <option value="0">{a.subnetAuto}</option>
+            <option value="1">FT1 · {bayNetwork(project, bay, role, 1).range}</option>
+            <option value="2">FT2 · {bayNetwork(project, bay, role, 2).range}</option>
+          </Select>
+          {ft === 0 && <p className="text-xs text-muted-foreground">{a.subnetAutoHint}</p>}
+        </div>
+      )}
 
       {single ? (
         <div className="flex flex-col gap-1.5">

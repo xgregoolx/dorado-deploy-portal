@@ -59,10 +59,18 @@ function ProjectForm({ project, onSwitched, status, setStatus }: { project: Proj
     });
   };
 
-  // Pools communs (par rôle) et pools propres à une baie (« rôle@baie »).
+  // Pools communs (par rôle) et pools propres à une baie (« rôle@baie »), 2e sous-réseau « rôle#2 ».
   const usage = {
     ...project.common.networks,
-    ...Object.fromEntries(project.bays.flatMap((b) => Object.entries(b.networks ?? {}).map(([r, net]) => [`${r}@${b.id}`, net]))),
+    ...Object.fromEntries(Object.entries(project.common.networks).flatMap(([r, net]) => (net.ft2 ? [[`${r}#2`, net.ft2]] : []))),
+    ...Object.fromEntries(
+      project.bays.flatMap((b) =>
+        Object.entries(b.networks ?? {}).flatMap(([r, net]) => [
+          [`${r}@${b.id}`, net],
+          ...(net.ft2 ? [[`${r}#2@${b.id}`, net.ft2]] : []),
+        ]),
+      ),
+    ),
   };
   // Modifications non enregistrées : le contrôle porte sur le projet enregistré.
   const dirty = useMemo(() => JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(draftFromProject(project))), [draft, project]);

@@ -132,8 +132,41 @@ CONTROLLERS = ("A", "B", "C", "D")
 MGMT_CONTROLLERS = ("a", "b", "c", "d")
 
 
+# Réseaux qui admettent un 2e sous-réseau (deuxième fault domain / fabric :
+# ex. iSCSI 10.10.10.0/24 sur FT1 et 10.10.30.0/24 sur FT2), avec sa propre
+# passerelle et son VLAN. Stocké sous "ft2" dans le réseau (commun ou de la
+# baie), pool "<rôle>#2" (ou "<rôle>#2@<id baie>").
+SUBNET2_ROLES = ("iscsi",)
+
+
 def bay_pool_key(role, bay_id):
     return f"{role}@{bay_id}"
+
+
+def subnet2_key(role):
+    return f"{role}#2"
+
+
+def _empty_net():
+    return {"range": "", "gateway": "", "vlan": ""}
+
+
+def range_bounds(ip_range):
+    """(première, dernière adresse) d'une plage CIDR ou a-b ; ValueError si invalide."""
+    if "-" in ip_range:
+        lo, hi = (ipaddress.IPv4Address(x.strip()) for x in ip_range.split("-", 1))
+        return lo, hi
+    net = ipaddress.ip_network(ip_range.strip(), strict=False)
+    return net.network_address, net.broadcast_address
+
+
+def ip_in_range(ip, ip_range):
+    """`ip` dans la plage (CIDR ou intervalle a-b) ?"""
+    try:
+        lo, hi = range_bounds(ip_range)
+        return lo <= ipaddress.IPv4Address(str(ip).strip()) <= hi
+    except ValueError:
+        return False
 
 
 def bay_network(data, bay, role):
@@ -150,6 +183,30 @@ def bay_network(data, bay, role):
             "vlan": common.get("vlan", ""), "own": False, "mode": mode}
 
 
+def bay_subnets(data, bay, role):
+    """Sous-réseaux effectifs d'une baie pour un rôle : le réseau principal
+    (ft=1), puis le 2e sous-réseau (ft=2) s'il est déclaré. Même forme que
+    bay_network(). Sans VLAN propre, le FT2 prend celui du premier."""
+    first = dict(bay_network(data, bay, role), ft=1)
+    out = [first]
+    if role in SUBNET2_ROLES:
+        common = data["common"]["networks"][role].get("ft2") or {}
+        own = (((bay.get("networks") or {}).get(role) or {}).get("ft2") or {})
+        if own.get("range"):
+            out.append({"pool": bay_pool_key(subnet2_key(role), bay["id"]), "range": own["range"],
+                        "gateway": own.get("gateway", ""), "vlan": own.get("vlan") or common.get("vlan") or first["vlan"],
+                        "own": True, "mode": first["mode"], "ft": 2})
+        elif common.get("range"):
+            out.append({"pool": subnet2_key(role), "range": common["range"], "gateway": common.get("gateway", ""),
+                        "vlan": common.get("vlan") or first["vlan"], "own": False, "mode": first["mode"], "ft": 2})
+    return out
+
+
+def subnet_for_ip(subnets, ip):
+    """Sous-réseau (parmi bay_subnets()) qui contient `ip`, None sinon."""
+    return next((s for s in subnets if s["range"] and ip_in_range(ip, s["range"])), None)
+
+
 def declared_ips(bay, role, controller):
     """IP imposées déclarées pour un contrôleur d'une baie (mode "fixed")."""
     return list(((bay.get("fixed_ips") or {}).get(role) or {}).get(controller) or [])
@@ -157,13 +214,24 @@ def declared_ips(bay, role, controller):
 
 def all_networks(data):
     """Tous les pools déclarés : [(clé, libellé, {range, gateway, vlan})]."""
-    out = [(role, role, net) for role, net in data["common"]["networks"].items()]
+    out = []
+    for role, net in data["common"]["networks"].items():
+        out.append((role, role, {k: v for k, v in net.items() if k != "ft2"}))
+        if role in SUBNET2_ROLES:
+            # Toujours listé (même vide) : une plage FT2 vidée supprime son pool.
+            out.append((subnet2_key(role), f"{role} FT2",
+                        dict(net.get("ft2") or _empty_net(), mode=net.get("mode") or "range")))
     for bay in data["bays"]:
         for role, net in (bay.get("networks") or {}).items():
+            # Le mode est celui du rôle (réseau commun).
+            mode = data["common"]["networks"].get(role, {}).get("mode") or "range"
+            code = bay.get("code") or bay["id"]
             if net.get("range"):
-                # Le mode est celui du rôle (réseau commun).
-                mode = data["common"]["networks"].get(role, {}).get("mode") or "range"
-                out.append((bay_pool_key(role, bay["id"]), f"{role} {bay.get('code') or bay['id']}", dict(net, mode=mode)))
+                out.append((bay_pool_key(role, bay["id"]), f"{role} {code}",
+                            dict({k: v for k, v in net.items() if k != "ft2"}, mode=mode)))
+            ft2 = net.get("ft2") or {}
+            if role in SUBNET2_ROLES and ft2.get("range"):
+                out.append((bay_pool_key(subnet2_key(role), bay["id"]), f"{role} FT2 {code}", dict(ft2, mode=mode)))
     return out
 
 
@@ -255,6 +323,8 @@ class Project:
             net.setdefault("vlan", "")
             if net.get("mode") not in NETWORK_MODES:
                 net["mode"] = "range"
+            if role in SUBNET2_ROLES:
+                net.setdefault("ft2", _empty_net())
         if not isinstance(common.get("protocols"), list) or not common["protocols"]:
             # Projets antérieurs : déduits des plages de service renseignées.
             common["protocols"] = [r for r in IP_ACCESS_PROTOCOLS if networks[r].get("range")] or ["iscsi"]
@@ -271,7 +341,9 @@ class Project:
             nets = b.setdefault("networks", {})
             fixed = b.setdefault("fixed_ips", {})
             for role in BAY_NETWORK_ROLES:
-                nets.setdefault(role, {"range": "", "gateway": "", "vlan": ""})
+                nets.setdefault(role, _empty_net())
+                if role in SUBNET2_ROLES:
+                    nets[role].setdefault("ft2", _empty_net())
                 for c in CONTROLLERS:
                     fixed.setdefault(role, {}).setdefault(c, [])
         data.setdefault("hosts", [])
@@ -299,17 +371,22 @@ class Project:
         for b in data["bays"]:
             b["has_password"] = bool(b.pop("password", ""))
         summary = IPPoolRegistry(self.pool_file).summary()
-        for role, net in data["common"]["networks"].items():
-            p = summary.get(role)
+
+        def stats(net, key):
+            p = summary.get(key)
             net["allocated"] = p["allocated"] if p else 0
             net["total"] = p["total"] if p else 0
             net["netmask"] = p["netmask"] if p else None
+
+        for role, net in data["common"]["networks"].items():
+            stats(net, role)
+            if "ft2" in net:
+                stats(net["ft2"], subnet2_key(role))
         for b in data["bays"]:
             for role, net in b["networks"].items():
-                p = summary.get(bay_pool_key(role, b["id"]))
-                net["allocated"] = p["allocated"] if p else 0
-                net["total"] = p["total"] if p else 0
-                net["netmask"] = p["netmask"] if p else None
+                stats(net, bay_pool_key(role, b["id"]))
+                if "ft2" in net:
+                    stats(net["ft2"], bay_pool_key(subnet2_key(role), b["id"]))
         data["replication_types"] = REPLICATION_TYPES
         data["raid_choices"] = [{"value": v, "label": l} for v, l in RAID_CHOICES]
         np = data["network_params"]
@@ -487,6 +564,8 @@ class Project:
             mode = src_net.get("mode") or dc["networks"].get(role, {}).get("mode") or "range"
             if mode not in NETWORK_MODES:
                 raise ProjectError(f"Mode d'adressage {role} inconnu : {mode}")
+            if role in SUBNET2_ROLES:
+                net["ft2"] = self._clean_ft2(net, src_net.get("ft2"), role, mode)
             if mode == "fixed" and net["range"] and "-" in net["range"]:
                 raise ProjectError(f"Réseau {role} en adresses imposées : déclarer le sous-réseau en CIDR "
                                    "(ex. 10.0.20.0/24), pas un intervalle")
@@ -494,9 +573,10 @@ class Project:
         # Vérifié avant toute écriture pour ne pas appliquer une partie des plages.
         pools = IPPoolRegistry(self.pool_file)
         for role, net in dc["networks"].items():
-            allocated = pools.allocations(role)
-            if not net["range"] and pools.has_pool(role) and allocated:
-                raise ProjectError(f"Plage {role} : {len(allocated)} IP déjà allouée(s), la plage ne peut pas être retirée")
+            for key, n in ((role, net), (subnet2_key(role), net.get("ft2"))):
+                allocated = pools.allocations(key) if n is not None else []
+                if allocated and not n["range"] and pools.has_pool(key):
+                    raise ProjectError(f"Plage {key} : {len(allocated)} IP déjà allouée(s), la plage ne peut pas être retirée")
 
         incoming = body.get("bays") or []
         for i, bay in enumerate(data["bays"]):
@@ -521,7 +601,11 @@ class Project:
                 bay[key] = value
             for role, net in (src.get("networks") or {}).items():
                 if role in BAY_NETWORK_ROLES:
-                    bay["networks"][role] = self._clean_network(net, f"{bay['code'] or bay['id']} {role}")
+                    label = f"{bay['code'] or bay['id']} {role}"
+                    clean = self._clean_network(net, label)
+                    if role in SUBNET2_ROLES:
+                        clean["ft2"] = self._clean_ft2(clean, (net or {}).get("ft2"), label, dc["networks"][role]["mode"])
+                    bay["networks"][role] = clean
             for role, per_ctrl in (src.get("fixed_ips") or {}).items():
                 if role not in BAY_NETWORK_ROLES:
                     continue
@@ -548,10 +632,11 @@ class Project:
                     raise ProjectError(f"{label} : mot de passe requis")
         for bay in data["bays"]:
             for role, net in bay["networks"].items():
-                key = bay_pool_key(role, bay["id"])
-                if not net["range"] and pools.has_pool(key) and pools.allocations(key):
-                    raise ProjectError(f"Plage {role} de {bay['code']} : {len(pools.allocations(key))} IP déjà "
-                                       "allouée(s), la plage ne peut pas être retirée")
+                for key, n, label in ((bay_pool_key(role, bay["id"]), net, role),
+                                      (bay_pool_key(subnet2_key(role), bay["id"]), net.get("ft2"), f"{role} FT2")):
+                    if n is not None and not n["range"] and pools.has_pool(key) and pools.allocations(key):
+                        raise ProjectError(f"Plage {label} de {bay['code']} : {len(pools.allocations(key))} IP déjà "
+                                           "allouée(s), la plage ne peut pas être retirée")
         fixed = [(f"{b['code']} contrôleur {c.upper()}", b[f"mgmt_ip_{c}"])
                  for b in data["bays"][: data["bay_count"]] for c in MGMT_CONTROLLERS if b[f"mgmt_ip_{c}"]]
         fixed += [(f"{b['code']} {role} contrôleur {c}", ip) for b in data["bays"][: data["bay_count"]]
@@ -596,6 +681,22 @@ class Project:
         if vlan and (not vlan.isdigit() or not 1 <= int(vlan) <= 4094):
             raise ProjectError(f"VLAN {label} : nombre entre 1 et 4094")
         return {"range": ip_range, "gateway": gateway, "vlan": vlan}
+
+    def _clean_ft2(self, first, src, label, mode):
+        """2e sous-réseau (FT2) d'un réseau : après le premier, sans le chevaucher."""
+        ft2 = self._clean_network(src or {}, f"{label} FT2")
+        if not ft2["range"]:
+            return ft2
+        if not first["range"]:
+            raise ProjectError(f"Réseau {label} : renseigner le premier sous-réseau avant le FT2")
+        if mode == "fixed" and "-" in ft2["range"]:
+            raise ProjectError(f"Réseau {label} FT2 en adresses imposées : déclarer le sous-réseau en CIDR "
+                               "(ex. 10.10.30.0/24), pas un intervalle")
+        (a0, a1), (b0, b1) = range_bounds(first["range"]), range_bounds(ft2["range"])
+        if a0 <= b1 and b0 <= a1:
+            raise ProjectError(f"Réseau {label} : le FT2 ({ft2['range']}) chevauche le premier sous-réseau "
+                               f"({first['range']})")
+        return ft2
 
     def _sync_pools(self, current, data):
         """Plages déclarées -> pools d'allocation. Une plage vidée supprime

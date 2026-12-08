@@ -5,6 +5,7 @@ import {
   BAY_NETWORK_ROLES,
   CONTROLLERS,
   NETWORK_ROLES,
+  SUBNET2_ROLES,
   type AccessProtocol,
   type BayNetworkRole,
   type NetworkInput,
@@ -252,11 +253,14 @@ function ProtocolsField({ draft, update }: SectionProps) {
 
 type Usage = Record<string, { allocated: number; total: number; netmask: string | null } | undefined>;
 
+type NetField = Exclude<keyof NetworkInput, "ft2">;
+const emptyNet = (): NetworkInput => ({ range: "", gateway: "", vlan: "" });
+
 interface NetRowProps {
   label: string;
   sub?: boolean;
   net: NetworkInput;
-  set: (field: keyof NetworkInput, value: string) => void;
+  set: (field: NetField, value: string) => void;
   usage?: Usage[string];
   vlans: boolean;
   mgmt: boolean;
@@ -330,7 +334,27 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
   );
   const togglePerBay = (role: BayNetworkRole, on: boolean) => {
     setPerBay((p) => ({ ...p, [role]: on }));
-    if (!on) update((d) => d.bays.forEach((b) => void (b.networks[role] = { range: "", gateway: "", vlan: "" })));
+    if (!on)
+      update((d) =>
+        d.bays.forEach((b) => void (b.networks[role] = SUBNET2_ROLES.includes(role) ? { ...emptyNet(), ft2: emptyNet() } : emptyNet())),
+      );
+  };
+  // 2e sous-réseau (FT2, deuxième fault domain) : ouvert si déjà renseigné.
+  const [ft2, setFt2] = useState<Partial<Record<string, boolean>>>(() =>
+    Object.fromEntries(
+      SUBNET2_ROLES.map((r) => [
+        r,
+        Boolean(draft.common.networks[r as BayNetworkRole].ft2?.range) || bays.some((b) => b.networks[r as BayNetworkRole].ft2?.range),
+      ]),
+    ),
+  );
+  const toggleFt2 = (role: BayNetworkRole, on: boolean) => {
+    setFt2((p) => ({ ...p, [role]: on }));
+    if (!on)
+      update((d) => {
+        d.common.networks[role].ft2 = emptyNet();
+        d.bays.forEach((b) => void (b.networks[role].ft2 = emptyNet()));
+      });
   };
   return (
     <Section id="networks" title={n.title} description={n.hint + (vlans ? ` ${n.vlanHint}` : "")} delay={0.12}>
@@ -347,6 +371,7 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
           const bayRole = (BAY_NETWORK_ROLES as readonly string[]).includes(role) ? (role as BayNetworkRole) : null;
           const split = bayRole !== null && bays.length > 1 && Boolean(perBay[bayRole]);
           const fixed = draft.common.networks[role].mode === "fixed";
+          const withFt2 = bayRole !== null && SUBNET2_ROLES.includes(role) && Boolean(ft2[role]);
           return (
             <div key={role} className="flex flex-col gap-2 md:gap-1">
               <NetRow
@@ -359,6 +384,20 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
                 cols={cols}
                 rangePlaceholder={fixed ? n.subnet : split ? n.commonUnused : n.undefined}
               />
+              {withFt2 && (
+                <NetRow
+                  sub
+                  label="↳ FT2"
+                  net={draft.common.networks[role].ft2 ?? emptyNet()}
+                  set={(field, value) => update((d) => void ((d.common.networks[role].ft2 ??= emptyNet())[field] = value))}
+                  usage={usage[`${role}#2`]}
+                  vlans={vlans}
+                  mgmt={false}
+                  cols={cols}
+                  rangePlaceholder={fixed ? n.subnet2 : split ? n.commonUnused : n.undefined}
+                  vlanPlaceholder={draft.common.networks[role].vlan || "VLAN"}
+                />
+              )}
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 md:pl-[8.75rem]">
                 <Segmented<NetworkMode>
                   ariaLabel={`${role} · ${n.mode}`}
@@ -376,7 +415,14 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
                     {n.perBay}
                   </label>
                 )}
+                {bayRole && SUBNET2_ROLES.includes(role) && (
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground" title={n.ft2Hint}>
+                    <Checkbox checked={withFt2} onCheckedChange={(v) => toggleFt2(bayRole, v === true)} />
+                    {n.ft2}
+                  </label>
+                )}
               </div>
+              {withFt2 && <p className="px-1 text-xs text-muted-foreground md:pl-[8.75rem]">{n.ft2Hint}</p>}
               {fixed && (
                 <p className="px-1 text-xs text-muted-foreground md:pl-[8.75rem]">
                   {role === "management" ? n.fixedMgmtHint : n.fixedHint}
@@ -384,19 +430,34 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
               )}
               {split &&
                 bays.map((b, i) => (
-                  <NetRow
-                    key={i}
-                    sub
-                    label={`↳ ${b.code || `#${i + 1}`}`}
-                    net={b.networks[bayRole]}
-                    set={(field, value) => update((d) => void (d.bays[i]!.networks[bayRole][field] = value))}
-                    usage={usage[`${bayRole}@baie${i + 1}`]}
-                    vlans={vlans}
-                    mgmt={false}
-                    cols={cols}
-                    rangePlaceholder={n.useCommon}
-                    vlanPlaceholder={draft.common.networks[role].vlan || "VLAN"}
-                  />
+                  <div key={i} className="contents">
+                    <NetRow
+                      sub
+                      label={`↳ ${b.code || `#${i + 1}`}`}
+                      net={b.networks[bayRole]}
+                      set={(field, value) => update((d) => void (d.bays[i]!.networks[bayRole][field] = value))}
+                      usage={usage[`${bayRole}@baie${i + 1}`]}
+                      vlans={vlans}
+                      mgmt={false}
+                      cols={cols}
+                      rangePlaceholder={n.useCommon}
+                      vlanPlaceholder={draft.common.networks[role].vlan || "VLAN"}
+                    />
+                    {withFt2 && (
+                      <NetRow
+                        sub
+                        label={`↳ ${b.code || `#${i + 1}`} FT2`}
+                        net={b.networks[bayRole].ft2 ?? emptyNet()}
+                        set={(field, value) => update((d) => void ((d.bays[i]!.networks[bayRole].ft2 ??= emptyNet())[field] = value))}
+                        usage={usage[`${bayRole}#2@baie${i + 1}`]}
+                        vlans={vlans}
+                        mgmt={false}
+                        cols={cols}
+                        rangePlaceholder={n.useCommonFt2}
+                        vlanPlaceholder={draft.common.networks[role].ft2?.vlan || draft.common.networks[role].vlan || "VLAN"}
+                      />
+                    )}
+                  </div>
                 ))}
               {fixed &&
                 bayRole &&

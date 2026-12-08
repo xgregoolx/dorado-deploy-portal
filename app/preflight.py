@@ -23,7 +23,7 @@ import os
 import subprocess
 
 from app.ip_pool import IPPoolRegistry
-from app.project import (CONTROLLERS, FACTORY_IP, REPLICATION_TYPES, all_networks, bay_network, declared_ips,
+from app.project import (CONTROLLERS, FACTORY_IP, REPLICATION_TYPES, all_networks, bay_network, bay_subnets, declared_ips,
                          ip_service_roles,
                          replication_over_ip, uses_fc)
 
@@ -229,8 +229,11 @@ def _check_declared(checks, data, bays, pools):
             continue
         problems, count = [], 0
         for b in bays:
-            net = bay_network(data, b, role)
-            addresses = set(pools.addresses(net["pool"]))
+            subnets = [s for s in bay_subnets(data, b, role) if s["range"]]
+            gateways = {s["gateway"] for s in subnets if s["gateway"]}
+            # Sous-réseau principal et FT2 éventuel : l'IP doit tomber dans l'un des deux.
+            addresses = set().union(*(pools.addresses(s["pool"]) for s in subnets)) if subnets else set()
+            ranges = " / ".join(s["range"] for s in subnets)
             # C et D n'existent que sur les baies à quatre contrôleurs : vides, ils sont ignorés.
             if not any(declared_ips(b, role, c) for c in CONTROLLERS):
                 problems.append(f"{b.get('code') or b['id']} : aucune IP")
@@ -245,10 +248,10 @@ def _check_declared(checks, data, bays, pools):
                 who = f"{b.get('code') or b['id']} {c}"
                 for ip in ips:
                     holder = pools.owner_of(ip)
-                    if ip == net["gateway"]:
+                    if ip in gateways:
                         problems.append(f"{who} : {ip} = passerelle")
                     elif addresses and ip not in addresses:
-                        problems.append(f"{who} : {ip} hors de {net['range']}")
+                        problems.append(f"{who} : {ip} hors de {ranges}")
                     elif holder and not holder.startswith(f"{b['id']}:ctrl{c}"):
                         problems.append(f"{who} : {ip} déjà attribuée à {holder}")
         if problems:
@@ -307,12 +310,14 @@ def _check_switches(checks, data):
     bays = data["bays"][: data["bay_count"]]
     used = []  # (libellé, VLAN) par baie quand une baie a ses propres réseaux
     for r in roles:
-        eff = [(b, bay_network(data, b, r)) for b in bays]
-        eff = [(b, n) for b, n in eff if n["range"]]
-        if any(n["own"] for _, n in eff):
-            used += [(f"{r} {b['code']}", n["vlan"]) for b, n in eff]
-        elif eff:
-            used.append((r, eff[0][1]["vlan"]))
+        for ft in (1, 2):
+            name = r if ft == 1 else f"{r} FT2"
+            eff = [(b, next((s for s in bay_subnets(data, b, r) if s["ft"] == ft), None)) for b in bays]
+            eff = [(b, n) for b, n in eff if n and n["range"]]
+            if any(n["own"] for _, n in eff):
+                used += [(f"{name} {b['code']}", n["vlan"]) for b, n in eff]
+            elif eff:
+                used.append((name, eff[0][1]["vlan"]))
     missing = [label for label, vlan in used if not vlan]
     if missing:
         _check(checks, "switch.port_vlans", "warning", "Réseaux sans VLAN",

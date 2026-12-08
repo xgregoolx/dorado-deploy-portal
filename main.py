@@ -20,7 +20,7 @@ from app.device_profile import capabilities_for
 from app.hardware_layout import PROTECTED_LIF_ROLES, build_chassis, build_front_view, build_rear_view
 from app.ip_pool import IPPoolError, IPPoolRegistry
 from app import bay_backup, bay_ops, deploy, inspection, install_report, preflight, project_files, quorum_deploy
-from app.project import Project, ProjectError, bay_network, declared_ips
+from app.project import Project, ProjectError, bay_subnets, declared_ips, subnet_for_ip
 from app.quorum_host import QuorumHost, QuorumHostError
 from app.switches import SwitchRegistry
 from app.switch_api import SwitchAPI, SwitchAPIError
@@ -563,16 +563,49 @@ def api_hardware_assign():
         return jsonify({"error": f"rôle non assignable : {role}"}), 400
 
     bay_id = body.get("bay") or DEFAULT_BAY
-    # Plage propre à la baie (autre salle, autre sous-réseau) si déclarée.
-    pool_key = role
+    # Plage propre à la baie (autre salle, autre sous-réseau) si déclarée, et
+    # 2e sous-réseau (FT2) éventuel : l'IP détermine le sous-réseau.
+    subnets = [{"pool": role, "range": "", "gateway": "", "ft": 1}]
     declared = []  # réseau en adresses imposées : IP déclarées pour ce contrôleur
     if role != "management":
         proj_data = project().load()
         proj_bay = next((b for b in proj_data["bays"] if b["id"] == bay_id), None)
         if proj_bay:
-            pool_key = bay_network(proj_data, proj_bay, role)["pool"]
+            subnets = bay_subnets(proj_data, proj_bay, role)
             declared = declared_ips(proj_bay, role, controller)
+    try:
+        wanted_ft = int(body.get("subnet") or 0)  # 0 : selon l'IP (sinon le premier)
+    except (TypeError, ValueError):
+        return jsonify({"error": "sous-réseau invalide"}), 400
+    if wanted_ft and not any(s["ft"] == wanted_ft for s in subnets):
+        return jsonify({"error": f"Réseau {role} : pas de sous-réseau FT{wanted_ft} déclaré dans le projet"}), 400
     pool = IPPoolRegistry(POOL_FILE)
+
+    wanted_ip = str(body.get("ip") or "").strip()
+    subnet = next(s for s in subnets if s["ft"] == (wanted_ft or 1))
+    if not wanted_ip and pool.is_fixed(subnet["pool"]):
+        # Première IP déclarée libre du contrôleur (dans le sous-réseau demandé).
+        free = [ip for ip in declared if pool.owner_of(ip) is None
+                and (not wanted_ft or subnet_for_ip(subnets, ip) is subnet)]
+        wanted_ip = free[0] if free else ""
+        if not wanted_ip:
+            return jsonify({"error": f"Réseau {role}{f' FT{wanted_ft}' if wanted_ft else ''} en adresses imposées : "
+                                     f"plus d'IP déclarée libre pour le contrôleur {controller} de cette baie "
+                                     f"({len(declared)} déclarée(s)). En ajouter dans le projet (section Plages IP) "
+                                     "ou saisir l'IP ici."}), 400
+    if wanted_ip and len(subnets) > 1:
+        found = subnet_for_ip(subnets, wanted_ip)
+        if found is None:
+            return jsonify({"error": f"{wanted_ip} hors des sous-réseaux {role} "
+                                     f"({' / '.join(s['range'] for s in subnets)})"}), 400
+        if wanted_ft and found is not subnet:
+            return jsonify({"error": f"{wanted_ip} n'est pas dans le sous-réseau FT{wanted_ft} ({subnet['range']})"}), 400
+        subnet = found
+    pool_key = subnet["pool"]
+    if subnet["ft"] != 1:
+        # Le formulaire envoie le masque et la passerelle du premier sous-réseau.
+        mask = pool.summary().get(pool_key, {}).get("netmask") or mask
+        gateway = subnet.get("gateway") or None
     if not mask:
         mask = pool.summary().get(pool_key, {}).get("netmask")
     if not all([role, controller, name, mask]):
@@ -585,13 +618,6 @@ def api_hardware_assign():
         else f"/{iom_name}/P{body['port']}" if iom_name else f"/P{body['port']}"
     )
 
-    wanted_ip = str(body.get("ip") or "").strip()
-    if not wanted_ip and pool.is_fixed(pool_key):
-        wanted_ip = next((ip for ip in declared if pool.owner_of(ip) is None), "")
-        if not wanted_ip:
-            return jsonify({"error": f"Réseau {role} en adresses imposées : plus d'IP déclarée libre pour le "
-                                     f"contrôleur {controller} de cette baie ({len(declared)} déclarée(s)). "
-                                     "En ajouter dans le projet (section Plages IP) ou saisir l'IP ici."}), 400
     try:
         if wanted_ip:
             new_ip = pool.claim(pool_key, wanted_ip, owner=owner, note=name)

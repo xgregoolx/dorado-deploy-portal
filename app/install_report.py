@@ -172,8 +172,13 @@ def collect(project, deployment_state=None):
                     "protocols": data["common"]["protocols"], "replication_link": data["replication_params"]["link"],
                     "ntp": data["common"]["ntp"], "dns": data["common"]["dns"],
                     "networks": {r: {"range": n["range"], "gateway": n["gateway"]} for r, n in data["common"]["networks"].items() if n["range"]}
+                    | {f"{r} FT2": {"range": n["ft2"]["range"], "gateway": n["ft2"]["gateway"]}
+                       for r, n in data["common"]["networks"].items() if (n.get("ft2") or {}).get("range")}
                     | {f"{r}|{b['code']}": {"range": n["range"], "gateway": n["gateway"]}
-                       for b in project.active_bays(data) for r, n in (b.get("networks") or {}).items() if n.get("range")},
+                       for b in project.active_bays(data) for r, n in (b.get("networks") or {}).items() if n.get("range")}
+                    | {f"{r} FT2|{b['code']}": {"range": n["ft2"]["range"], "gateway": n["ft2"]["gateway"]}
+                       for b in project.active_bays(data) for r, n in (b.get("networks") or {}).items()
+                       if (n.get("ft2") or {}).get("range")},
                     "quorum_ip": data["replication_params"].get("quorum_ip") if data["replication"] == "hypermetro" else None,
                     "hosts": data["hosts"], "lun_groups": data["lun_groups"]},
         "bays": bays,

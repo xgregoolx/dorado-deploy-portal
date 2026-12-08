@@ -12,10 +12,14 @@ export type ReplicationLink = "ip" | "fc";
 /** Réseaux qu'une baie peut redéfinir (autre salle / autre sous-réseau), cf app/project.py. */
 export const BAY_NETWORK_ROLES = ["iscsi", "nfs", "cifs", "replication"] as const;
 export type BayNetworkRole = (typeof BAY_NETWORK_ROLES)[number];
+/** Réseaux qui admettent un 2e sous-réseau (deuxième fault domain / fabric), cf app/project.py SUBNET2_ROLES. */
+export const SUBNET2_ROLES: readonly string[] = ["iscsi"];
 export interface NetworkInput {
   range: string;
   gateway: string;
   vlan: string;
+  /** 2e sous-réseau (FT2) : rôles de SUBNET2_ROLES seulement. */
+  ft2?: NetworkInput;
 }
 /** Adressage : plage où le portail prend les IP, ou adresses imposées saisies dans le projet. */
 export type NetworkMode = "range" | "fixed";
@@ -32,6 +36,7 @@ export interface Network {
   allocated: number;
   total: number;
   netmask: string | null;
+  ft2?: Network;
 }
 
 /** Famille déclarée à la création (assistant). Détection en direct = source de
@@ -467,6 +472,8 @@ export interface AssignInput {
   mtu: number;
   /** IP imposée (dans la plage) ; absente = première IP libre. */
   ip?: string;
+  /** Sous-réseau voulu (1, ou 2 = FT2) ; absent = selon l'IP (sinon le premier). */
+  subnet?: number;
 }
 
 // ---------------------------------------------------------------------

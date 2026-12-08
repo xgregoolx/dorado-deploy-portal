@@ -2,6 +2,7 @@ import {
   BAY_NETWORK_ROLES,
   CONTROLLERS,
   NETWORK_ROLES,
+  SUBNET2_ROLES,
   type BayNetworkRole,
   type FixedIps,
   type NetworkInput,
@@ -15,12 +16,16 @@ import {
 /** Brouillon du formulaire : ce que POST /api/project attend. */
 export type Draft = ProjectInput;
 
+/** Réseau du formulaire ; `withFt2` : avec son 2e sous-réseau (FT2), vide à défaut. */
+function netInput(n: Partial<NetworkInput> | undefined, withFt2: boolean): NetworkInput {
+  const out: NetworkInput = { range: n?.range ?? "", gateway: n?.gateway ?? "", vlan: n?.vlan ?? "" };
+  if (withFt2) out.ft2 = netInput(n?.ft2, false);
+  return out;
+}
+
 function bayNetworks(src?: Partial<Record<BayNetworkRole, Partial<NetworkInput>>>): Record<BayNetworkRole, NetworkInput> {
   return Object.fromEntries(
-    BAY_NETWORK_ROLES.map((role) => {
-      const n = src?.[role];
-      return [role, { range: n?.range ?? "", gateway: n?.gateway ?? "", vlan: n?.vlan ?? "" }];
-    }),
+    BAY_NETWORK_ROLES.map((role) => [role, netInput(src?.[role], SUBNET2_ROLES.includes(role))]),
   ) as Record<BayNetworkRole, NetworkInput>;
 }
 
@@ -38,7 +43,12 @@ function fixedIps(src: ProjectBay["fixed_ips"], clean = false): FixedIps {
   ) as FixedIps;
 }
 
-const trimNet = (n: NetworkInput): NetworkInput => ({ range: n.range.trim(), gateway: n.gateway.trim(), vlan: n.vlan.trim() });
+const trimNet = (n: NetworkInput): NetworkInput => ({
+  range: n.range.trim(),
+  gateway: n.gateway.trim(),
+  vlan: n.vlan.trim(),
+  ...(n.ft2 ? { ft2: trimNet(n.ft2) } : {}),
+});
 
 function pad(values: string[], size: number): string[] {
   return Array.from({ length: size }, (_, i) => values[i] ?? "");
@@ -48,7 +58,7 @@ export function draftFromProject(p: Project): Draft {
   const networks = Object.fromEntries(
     NETWORK_ROLES.map((role) => {
       const n = p.common.networks[role];
-      return [role, { range: n.range, gateway: n.gateway, vlan: n.vlan ?? "", mode: n.mode ?? "range" }];
+      return [role, { ...netInput(n, SUBNET2_ROLES.includes(role)), mode: n.mode ?? "range" }];
     }),
   ) as Record<NetworkRole, NetworkInput & { mode: NetworkMode }>;
   return {

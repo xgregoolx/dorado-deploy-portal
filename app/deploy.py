@@ -29,7 +29,7 @@ from app import base_config, fc as fc_mod, hosts as hosts_mod, hypermetro, inspe
 from app.bays import BayRegistry
 from app.dorado_api import DoradoAPI, DoradoAPIError
 from app.ip_pool import IPPoolError, IPPoolRegistry
-from app.project import FACTORY_IP, bay_network, ip_service_roles, replication_over_ip
+from app.project import FACTORY_IP, bay_network, bay_subnets, ip_service_roles, replication_over_ip, subnet_for_ip
 from app.quorum_host import QuorumHostError
 from app.switch_api import SwitchAPI, SwitchAPIError
 from app.switch_console import ConsoleError, SwitchConsole, serial_devices
@@ -443,7 +443,16 @@ class Deployment:
             with self._switch_api(sw_id) as api:
                 switches.append({"id": sw_id, "system": {}, "mac_table": api.get_mac_table(),
                                  "mlag": {"peer_link_ports": api.get_mlag().get("peer_link_ports", [])}})
-        links = [dict(l, vlan=vlan_of.get((l["bay"], l["role"]))) for l in install_report._links(bays, switches)]
+        def vlan(link):
+            # 2e sous-réseau (FT2) : son VLAN, d'après l'IP de la LIF du port.
+            if link["role"] in roles and link.get("ip"):
+                bay = next(b for b in self.project.active_bays(data) if b["id"] == link["bay"])
+                sub = subnet_for_ip(bay_subnets(data, bay, link["role"]), link["ip"])
+                if sub and sub["ft"] != 1:
+                    return int(sub["vlan"]) if sub["vlan"] else None
+            return vlan_of.get((link["bay"], link["role"]))
+
+        links = [dict(l, vlan=vlan(l)) for l in install_report._links(bays, switches)]
         seen = {(l["bay"], l["bay_port"]) for l in links}
         unseen = [f"{b['code']} {p['location']}" for b in bays for p in b["ports"]
                   if (b["id"], p["role"]) in vlan_of and (b["id"], p["location"]) not in seen]
