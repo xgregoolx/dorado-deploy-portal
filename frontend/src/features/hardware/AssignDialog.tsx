@@ -165,7 +165,7 @@ function Form({ bay, ports, onOpenChange, onDone }: Omit<Props, "open">) {
         <Label htmlFor="assign-ip">
           {single ? a.ip : a.firstIp} <span className="font-normal text-muted-foreground">({t.common.optional})</span>
         </Label>
-        <Input id="assign-ip" className="font-mono text-[13px]" inputMode="decimal" placeholder={a.ipAuto} value={ip} onChange={(e) => setIp(e.target.value)} />
+        <Input id="assign-ip" className="font-mono text-[13px]" inputMode="decimal" placeholder={pool?.fixed ? a.ipDeclared : a.ipAuto} value={ip} onChange={(e) => setIp(e.target.value)} />
         <p className="text-xs text-muted-foreground">{single ? a.ipHint : a.firstIpHint}</p>
       </div>
 

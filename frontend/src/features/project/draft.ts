@@ -1,4 +1,16 @@
-import { BAY_NETWORK_ROLES, NETWORK_ROLES, type BayNetworkRole, type NetworkInput, type NetworkRole, type Project, type ProjectInput } from "@/api/types";
+import {
+  BAY_NETWORK_ROLES,
+  CONTROLLERS,
+  NETWORK_ROLES,
+  type BayNetworkRole,
+  type FixedIps,
+  type NetworkInput,
+  type NetworkMode,
+  type NetworkRole,
+  type Project,
+  type ProjectBay,
+  type ProjectInput,
+} from "@/api/types";
 
 /** Brouillon du formulaire : ce que POST /api/project attend. */
 export type Draft = ProjectInput;
@@ -12,6 +24,20 @@ function bayNetworks(src?: Partial<Record<BayNetworkRole, Partial<NetworkInput>>
   ) as Record<BayNetworkRole, NetworkInput>;
 }
 
+function fixedIps(src: ProjectBay["fixed_ips"], clean = false): FixedIps {
+  return Object.fromEntries(
+    BAY_NETWORK_ROLES.map((role) => [
+      role,
+      Object.fromEntries(
+        CONTROLLERS.map((c) => {
+          const list = src?.[role]?.[c] ?? [];
+          return [c, clean ? list.map((ip) => ip.trim()).filter(Boolean) : [...list]];
+        }),
+      ),
+    ]),
+  ) as FixedIps;
+}
+
 const trimNet = (n: NetworkInput): NetworkInput => ({ range: n.range.trim(), gateway: n.gateway.trim(), vlan: n.vlan.trim() });
 
 function pad(values: string[], size: number): string[] {
@@ -20,8 +46,11 @@ function pad(values: string[], size: number): string[] {
 
 export function draftFromProject(p: Project): Draft {
   const networks = Object.fromEntries(
-    NETWORK_ROLES.map((role) => [role, { range: p.common.networks[role].range, gateway: p.common.networks[role].gateway, vlan: p.common.networks[role].vlan ?? "" }]),
-  ) as Record<NetworkRole, { range: string; gateway: string; vlan: string }>;
+    NETWORK_ROLES.map((role) => {
+      const n = p.common.networks[role];
+      return [role, { range: n.range, gateway: n.gateway, vlan: n.vlan ?? "", mode: n.mode ?? "range" }];
+    }),
+  ) as Record<NetworkRole, NetworkInput & { mode: NetworkMode }>;
   return {
     name: p.name,
     bay_count: p.bay_count,
@@ -44,7 +73,7 @@ export function draftFromProject(p: Project): Draft {
       protocols: [...p.common.protocols],
       networks,
     },
-    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family, mgmt_ip_a: b.mgmt_ip_a ?? "", mgmt_ip_b: b.mgmt_ip_b ?? "", networks: bayNetworks(b.networks) })),
+    bays: p.bays.map((b) => ({ code: b.code, site: b.site, ip: b.ip, user: b.user, password: "", family: b.family, mgmt_ip_a: b.mgmt_ip_a ?? "", mgmt_ip_b: b.mgmt_ip_b ?? "", networks: bayNetworks(b.networks), fixed_ips: fixedIps(b.fixed_ips) })),
     replication_params: { ...p.replication_params },
   };
 }
@@ -76,7 +105,7 @@ export function toInput(d: Draft): ProjectInput {
       naming_template: d.common.naming_template.trim(),
       pool_name: d.common.pool_name.trim(),
       networks: Object.fromEntries(
-        Object.entries(d.common.networks).map(([role, n]) => [role, { range: n.range.trim(), gateway: n.gateway.trim(), vlan: n.vlan.trim() }]),
+        Object.entries(d.common.networks).map(([role, n]) => [role, { ...trimNet(n), mode: n.mode }]),
       ) as Draft["common"]["networks"],
     },
     bays: d.bays.map((b) => ({
@@ -89,6 +118,7 @@ export function toInput(d: Draft): ProjectInput {
       mgmt_ip_a: b.mgmt_ip_a.trim(),
       mgmt_ip_b: b.mgmt_ip_b.trim(),
       networks: bayNetworks(Object.fromEntries(Object.entries(b.networks).map(([r, n]) => [r, trimNet(n)]))),
+      fixed_ips: fixedIps(b.fixed_ips, true),
     })),
   };
 }

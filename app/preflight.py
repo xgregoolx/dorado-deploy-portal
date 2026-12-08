@@ -23,7 +23,8 @@ import os
 import subprocess
 
 from app.ip_pool import IPPoolRegistry
-from app.project import (FACTORY_IP, REPLICATION_TYPES, all_networks, bay_network, ip_service_roles,
+from app.project import (CONTROLLERS, FACTORY_IP, REPLICATION_TYPES, all_networks, bay_network, declared_ips,
+                         ip_service_roles,
                          replication_over_ip, uses_fc)
 
 FACTORY_NET = ipaddress.ip_network("192.168.0.0/16")
@@ -98,6 +99,9 @@ def _check_networks(checks, data, bays, pools_summary):
     elif not (pools_summary.get("management") or {}).get("netmask"):
         _check(checks, "net.management", "error", "Plage de management à déclarer en CIDR",
                "Le masque des IP de management en est déduit (ex. 10.0.10.128/27).", "networks")
+    elif mgmt.get("mode") == "fixed":
+        _check(checks, "net.management", "ok", "Réseau de management (adresses imposées)",
+               f"{mgmt['range']} · IP saisies par équipement", "networks")
     elif bounds["management"][2] < need:
         _check(checks, "net.management", "error", "Plage de management trop petite",
                f"{bounds['management'][2]} IP pour {need} adresses (contrôleurs"
@@ -206,6 +210,46 @@ def _check_switch_ips(checks, data, pools):
         (f"switch.{sw}.ip", sw.upper(), np.get(f"{sw}_ip"), f"{sw}:MEth0/0/0", "switches",
          "posée à la main : amorçage console inutile si le switch répond en NETCONF")
         for sw in ("sw1", "sw2") if np.get(f"{sw}_ip")])
+
+
+def _check_declared(checks, data, bays, pools):
+    """Réseaux en adresses imposées : chaque équipement doit avoir ses IP, dans
+    le sous-réseau, hors passerelle et non prises par un autre."""
+    if data["common"]["networks"]["management"].get("mode") == "fixed":
+        missing = [f"{b.get('code') or b['id']} contrôleur {c.upper()}" for b in bays for c in ("a", "b")
+                   if not b.get(f"mgmt_ip_{c}")]
+        if data.get("network") == "huawei":
+            missing += [sw.upper() for sw in ("sw1", "sw2") if not data["network_params"].get(f"{sw}_ip")]
+        if missing:
+            _check(checks, "net.management.declared", "error", "IP de management à saisir",
+                   f"Réseau en adresses imposées, IP manquante pour : {', '.join(missing)}.", "bays")
+    roles = ip_service_roles(data) + (["replication"] if replication_over_ip(data) else [])
+    for role in roles:
+        if data["common"]["networks"][role].get("mode") != "fixed":
+            continue
+        problems, count = [], 0
+        for b in bays:
+            net = bay_network(data, b, role)
+            addresses = set(pools.addresses(net["pool"]))
+            for c in CONTROLLERS:
+                ips = declared_ips(b, role, c)
+                count += len(ips)
+                who = f"{b.get('code') or b['id']} {c}"
+                if not ips:
+                    problems.append(f"{who} : aucune IP")
+                for ip in ips:
+                    holder = pools.owner_of(ip)
+                    if ip == net["gateway"]:
+                        problems.append(f"{who} : {ip} = passerelle")
+                    elif addresses and ip not in addresses:
+                        problems.append(f"{who} : {ip} hors de {net['range']}")
+                    elif holder and not holder.startswith(f"{b['id']}:ctrl{c}"):
+                        problems.append(f"{who} : {ip} déjà attribuée à {holder}")
+        if problems:
+            _check(checks, f"net.{role}.declared", "error", f"IP {role} imposées à corriger",
+                   " · ".join(problems), "networks")
+        else:
+            _check(checks, f"net.{role}.declared", "ok", f"IP {role} imposées", f"{count} IP déclarées", "networks")
 
 
 def _check_bay_mgmt_ips(checks, data, bays, pools):
@@ -379,6 +423,7 @@ def run(project, license_dir, switches_count=0):
         _check_switch_ips(checks, data, IPPoolRegistry(project.pool_file))
     _check_gateways(checks, data, IPPoolRegistry(project.pool_file))
     _check_bay_mgmt_ips(checks, data, bays, IPPoolRegistry(project.pool_file))
+    _check_declared(checks, data, bays, IPPoolRegistry(project.pool_file))
 
     _check_station(checks, bays)
 

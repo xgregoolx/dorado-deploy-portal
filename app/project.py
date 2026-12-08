@@ -121,6 +121,11 @@ def replication_over_ip(data):
 # Réseaux qu'une baie peut redéfinir (sites ou salles sur des sous-réseaux
 # différents) : sa plage a son propre pool, nommé "<rôle>@<id baie>".
 BAY_NETWORK_ROLES = ("iscsi", "nfs", "cifs", "replication")
+# Mode d'adressage d'un réseau : "range" = le portail prend les IP dans la
+# plage ; "fixed" = adresses imposées par le client, saisies dans le projet
+# (la plage n'est alors que le sous-réseau, en CIDR).
+NETWORK_MODES = ("range", "fixed")
+CONTROLLERS = ("A", "B")
 
 
 def bay_pool_key(role, bay_id):
@@ -132,12 +137,18 @@ def bay_network(data, bay, role):
     VLAN). Plage propre à la baie si déclarée (VLAN commun à défaut du sien),
     sinon le réseau commun."""
     common = data["common"]["networks"][role]
+    mode = common.get("mode") or "range"
     own = ((bay.get("networks") or {}).get(role) or {}) if role in BAY_NETWORK_ROLES else {}
     if own.get("range"):
         return {"pool": bay_pool_key(role, bay["id"]), "range": own["range"], "gateway": own.get("gateway", ""),
-                "vlan": own.get("vlan") or common.get("vlan", ""), "own": True}
+                "vlan": own.get("vlan") or common.get("vlan", ""), "own": True, "mode": mode}
     return {"pool": role, "range": common["range"], "gateway": common["gateway"],
-            "vlan": common.get("vlan", ""), "own": False}
+            "vlan": common.get("vlan", ""), "own": False, "mode": mode}
+
+
+def declared_ips(bay, role, controller):
+    """IP imposées déclarées pour un contrôleur d'une baie (mode "fixed")."""
+    return list(((bay.get("fixed_ips") or {}).get(role) or {}).get(controller) or [])
 
 
 def all_networks(data):
@@ -146,7 +157,9 @@ def all_networks(data):
     for bay in data["bays"]:
         for role, net in (bay.get("networks") or {}).items():
             if net.get("range"):
-                out.append((bay_pool_key(role, bay["id"]), f"{role} {bay.get('code') or bay['id']}", net))
+                # Le mode est celui du rôle (réseau commun).
+                mode = data["common"]["networks"].get(role, {}).get("mode") or "range"
+                out.append((bay_pool_key(role, bay["id"]), f"{role} {bay.get('code') or bay['id']}", dict(net, mode=mode)))
     return out
 
 
@@ -234,7 +247,10 @@ class Project:
         common.setdefault("pool_raid", DEFAULT_POOL_RAID)
         networks = common.setdefault("networks", {})
         for role in NETWORK_ROLES:
-            networks.setdefault(role, {"range": "", "gateway": ""}).setdefault("vlan", "")
+            net = networks.setdefault(role, {"range": "", "gateway": ""})
+            net.setdefault("vlan", "")
+            if net.get("mode") not in NETWORK_MODES:
+                net["mode"] = "range"
         if not isinstance(common.get("protocols"), list) or not common["protocols"]:
             # Projets antérieurs : déduits des plages de service renseignées.
             common["protocols"] = [r for r in IP_ACCESS_PROTOCOLS if networks[r].get("range")] or ["iscsi"]
@@ -249,8 +265,11 @@ class Project:
             b.setdefault("mgmt_ip_a", "")
             b.setdefault("mgmt_ip_b", "")
             nets = b.setdefault("networks", {})
+            fixed = b.setdefault("fixed_ips", {})
             for role in BAY_NETWORK_ROLES:
                 nets.setdefault(role, {"range": "", "gateway": "", "vlan": ""})
+                for c in CONTROLLERS:
+                    fixed.setdefault(role, {}).setdefault(c, [])
         data.setdefault("hosts", [])
         data.setdefault("lun_groups", [])
         data.setdefault("name", "")
@@ -459,7 +478,15 @@ class Project:
                 raise ProjectError("Protocole d'accès des hosts : en cocher au moins un (iSCSI, NFS, CIFS ou FC)")
             dc["protocols"] = protocols
         for role in NETWORK_ROLES:
-            dc["networks"][role] = self._clean_network((common.get("networks") or {}).get(role) or {}, role)
+            src_net = (common.get("networks") or {}).get(role) or {}
+            net = self._clean_network(src_net, role)
+            mode = src_net.get("mode") or dc["networks"].get(role, {}).get("mode") or "range"
+            if mode not in NETWORK_MODES:
+                raise ProjectError(f"Mode d'adressage {role} inconnu : {mode}")
+            if mode == "fixed" and net["range"] and "-" in net["range"]:
+                raise ProjectError(f"Réseau {role} en adresses imposées : déclarer le sous-réseau en CIDR "
+                                   "(ex. 10.0.20.0/24), pas un intervalle")
+            dc["networks"][role] = dict(net, mode=mode)
         # Vérifié avant toute écriture pour ne pas appliquer une partie des plages.
         pools = IPPoolRegistry(self.pool_file)
         for role, net in dc["networks"].items():
@@ -491,6 +518,23 @@ class Project:
             for role, net in (src.get("networks") or {}).items():
                 if role in BAY_NETWORK_ROLES:
                     bay["networks"][role] = self._clean_network(net, f"{bay['code'] or bay['id']} {role}")
+            for role, per_ctrl in (src.get("fixed_ips") or {}).items():
+                if role not in BAY_NETWORK_ROLES:
+                    continue
+                for c in CONTROLLERS:
+                    values = (per_ctrl or {}).get(c) or []
+                    if isinstance(values, str):
+                        values = re.split(r"[\s,;]+", values)
+                    clean = []
+                    for v in values:
+                        v = str(v).strip()
+                        if not v:
+                            continue
+                        try:
+                            clean.append(str(ipaddress.IPv4Address(v)))
+                        except ValueError:
+                            raise ProjectError(f"{bay['code'] or bay['id']} {role} contrôleur {c} : IP invalide {v}")
+                    bay["fixed_ips"][role][c] = clean
             if i < data["bay_count"]:
                 label = f"Baie {i + 1}"
                 _check_ip(bay["ip"], f"{label} : IP d'accès")
@@ -506,12 +550,14 @@ class Project:
                                        "allouée(s), la plage ne peut pas être retirée")
         fixed = [(f"{b['code']} contrôleur {c.upper()}", b[f"mgmt_ip_{c}"])
                  for b in data["bays"][: data["bay_count"]] for c in ("a", "b") if b[f"mgmt_ip_{c}"]]
+        fixed += [(f"{b['code']} {role} contrôleur {c}", ip) for b in data["bays"][: data["bay_count"]]
+                  for role in BAY_NETWORK_ROLES for c in CONTROLLERS for ip in b["fixed_ips"][role][c]]
         if data["network"] == "huawei":
             fixed += [(sw.upper(), data["network_params"][f"{sw}_ip"]) for sw in SWITCH_IDS if data["network_params"].get(f"{sw}_ip")]
         seen = {}
         for label, ip in fixed:
             if ip in seen:
-                raise ProjectError(f"IP de management {ip} saisie deux fois : {seen[ip]} et {label}")
+                raise ProjectError(f"IP {ip} saisie deux fois : {seen[ip]} et {label}")
             seen[ip] = label
         # Deux baies d'usine sur 192.168.128.101 : admis, le déroulé les
         # départage par ARP + ESN de la licence (cf app/preflight.py).
@@ -578,6 +624,7 @@ class Project:
         pools = pools or IPPoolRegistry(self.pool_file)
         for key, _, net in all_networks(data):
             pools.set_gateway(key, (net.get("gateway") or "").strip() or None)
+            pools.set_fixed(key, net.get("mode") == "fixed")
 
     def _sync_bays(self, data):
         registry = BayRegistry(self.bays_file)

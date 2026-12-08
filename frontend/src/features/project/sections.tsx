@@ -3,10 +3,12 @@ import { KeyRound } from "lucide-react";
 import {
   ACCESS_PROTOCOLS,
   BAY_NETWORK_ROLES,
+  CONTROLLERS,
   NETWORK_ROLES,
   type AccessProtocol,
   type BayNetworkRole,
   type NetworkInput,
+  type NetworkMode,
   type ReplicationLink,
   type ReplicationType,
 } from "@/api/types";
@@ -81,6 +83,7 @@ export function SiteSection({ draft, update, backupFamily = false }: SectionProp
 
 export function BaysSection({ draft, update, hasPassword }: SectionProps & { hasPassword: boolean[] }) {
   const t = useT();
+  const mgmtFixed = draft.common.networks.management.mode === "fixed";
   return (
     <Section id="bays" title={t.project.bays.title} description={t.project.bays.hint} delay={0.04}>
       <div className="grid gap-4 md:grid-cols-2">
@@ -110,7 +113,7 @@ export function BaysSection({ draft, update, hasPassword }: SectionProps & { has
                   label={t.project.bays.mgmtA}
                   value={bay.mgmt_ip_a}
                   onChange={set("mgmt_ip_a")}
-                  placeholder={t.project.bays.mgmtAuto}
+                  placeholder={mgmtFixed ? t.project.bays.mgmtRequired : t.project.bays.mgmtAuto}
                   mono
                   inputMode="decimal"
                 />
@@ -118,7 +121,7 @@ export function BaysSection({ draft, update, hasPassword }: SectionProps & { has
                   label={t.project.bays.mgmtB}
                   value={bay.mgmt_ip_b}
                   onChange={set("mgmt_ip_b")}
-                  placeholder={t.project.bays.mgmtAuto}
+                  placeholder={mgmtFixed ? t.project.bays.mgmtRequired : t.project.bays.mgmtAuto}
                   mono
                   inputMode="decimal"
                 />
@@ -332,6 +335,7 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
         {NETWORK_ROLES.filter((role) => networkRelevant(draft, role) || draft.common.networks[role].range).map((role) => {
           const bayRole = (BAY_NETWORK_ROLES as readonly string[]).includes(role) ? (role as BayNetworkRole) : null;
           const split = bayRole !== null && bays.length > 1 && Boolean(perBay[bayRole]);
+          const fixed = draft.common.networks[role].mode === "fixed";
           return (
             <div key={role} className="flex flex-col gap-2 md:gap-1">
               <NetRow
@@ -342,13 +346,30 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
                 vlans={vlans}
                 mgmt={role === "management"}
                 cols={cols}
-                rangePlaceholder={split ? n.commonUnused : n.undefined}
+                rangePlaceholder={fixed ? n.subnet : split ? n.commonUnused : n.undefined}
               />
-              {bayRole && bays.length > 1 && (
-                <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground md:pl-[8.75rem]">
-                  <Checkbox checked={split} onCheckedChange={(v) => togglePerBay(bayRole, v === true)} />
-                  {n.perBay}
-                </label>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 md:pl-[8.75rem]">
+                <Segmented<NetworkMode>
+                  ariaLabel={`${role} · ${n.mode}`}
+                  className="w-auto min-w-64 max-w-sm"
+                  value={draft.common.networks[role].mode}
+                  onChange={(v) => update((d) => void (d.common.networks[role].mode = v))}
+                  options={[
+                    { value: "range", label: n.modeRange },
+                    { value: "fixed", label: n.modeFixed },
+                  ]}
+                />
+                {bayRole && bays.length > 1 && (
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                    <Checkbox checked={split} onCheckedChange={(v) => togglePerBay(bayRole, v === true)} />
+                    {n.perBay}
+                  </label>
+                )}
+              </div>
+              {fixed && (
+                <p className="px-1 text-xs text-muted-foreground md:pl-[8.75rem]">
+                  {role === "management" ? n.fixedMgmtHint : n.fixedHint}
+                </p>
               )}
               {split &&
                 bays.map((b, i) => (
@@ -365,6 +386,26 @@ export function NetworksSection({ draft, update, usage }: SectionProps & { usage
                     rangePlaceholder={n.useCommon}
                     vlanPlaceholder={draft.common.networks[role].vlan || "VLAN"}
                   />
+                ))}
+              {fixed &&
+                bayRole &&
+                bays.map((b, i) => (
+                  <div key={`fixed-${i}`} className="grid items-center gap-2 px-1 md:grid-cols-[8rem_1fr_1fr] md:gap-3">
+                    <span className="pl-3 font-mono text-[13px] text-muted-foreground">↳ {b.code || `#${i + 1}`}</span>
+                    {CONTROLLERS.map((c) => (
+                      <Input
+                        key={c}
+                        aria-label={`${role} · ${b.code} · ${fmt(n.ctrlIps, { ctrl: c })}`}
+                        className="font-mono text-[13px]"
+                        inputMode="decimal"
+                        placeholder={fmt(n.ctrlIps, { ctrl: c })}
+                        value={b.fixed_ips[bayRole][c].join(", ")}
+                        onChange={(e) =>
+                          update((d) => void (d.bays[i]!.fixed_ips[bayRole][c] = e.target.value.split(/[\s,;]+/)))
+                        }
+                      />
+                    ))}
+                  </div>
                 ))}
             </div>
           );
@@ -464,9 +505,9 @@ export function SwitchesSection({ draft, update, hasPassword }: SectionProps & {
           onChange={set("password")}
         />
         <Field label={s.peerLink} hint={s.peerLinkHint} value={draft.network_params.peer_link} onChange={set("peer_link")} mono />
-        <Field label={s.sw1Ip} hint={s.ipHint} placeholder={s.ipAuto} inputMode="decimal"
+        <Field label={s.sw1Ip} hint={s.ipHint} placeholder={draft.common.networks.management.mode === "fixed" ? t.project.bays.mgmtRequired : s.ipAuto} inputMode="decimal"
           value={draft.network_params.sw1_ip} onChange={set("sw1_ip")} mono />
-        <Field label={s.sw2Ip} hint={s.ipHint} placeholder={s.ipAuto} inputMode="decimal"
+        <Field label={s.sw2Ip} hint={s.ipHint} placeholder={draft.common.networks.management.mode === "fixed" ? t.project.bays.mgmtRequired : s.ipAuto} inputMode="decimal"
           value={draft.network_params.sw2_ip} onChange={set("sw2_ip")} mono />
       </div>
     </Section>

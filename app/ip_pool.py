@@ -88,11 +88,27 @@ class IPPoolRegistry:
         netmask = None
         if "-" not in cidr_or_range:
             netmask = str(ipaddress.ip_network(cidr_or_range, strict=False).netmask)
-        gateway = (self._data["pools"].get(role) or {}).get("gateway")
+        previous = self._data["pools"].get(role) or {}
         self._data["pools"][role] = {"range": cidr_or_range, "netmask": netmask, "addresses": addresses}
-        if gateway:
-            self._data["pools"][role]["gateway"] = gateway
+        for key in ("gateway", "fixed"):
+            if previous.get(key):
+                self._data["pools"][role][key] = previous[key]
         self._save()
+
+    def set_fixed(self, role, fixed):
+        """Réseau en adresses imposées : la plage n'est que le sous-réseau, le
+        portail n'y prend jamais d'IP de lui-même (allocate() refuse)."""
+        pool = self._data["pools"].get(role)
+        if pool is None or bool(pool.get("fixed")) == bool(fixed):
+            return
+        if fixed:
+            pool["fixed"] = True
+        else:
+            pool.pop("fixed", None)
+        self._save()
+
+    def is_fixed(self, role):
+        return bool((self._data["pools"].get(role) or {}).get("fixed"))
 
     def set_gateway(self, role, gateway):
         """Passerelle du réseau `role` : jamais attribuée (elle est souvent
@@ -124,6 +140,8 @@ class IPPoolRegistry:
         pool = self._data["pools"].get(role)
         if pool is None:
             raise IPPoolError(f"Pool '{role}' non défini - appeler define_pool() d'abord")
+        if pool.get("fixed"):
+            raise IPPoolError(f"Réseau {role} en adresses imposées : l'IP de {owner} doit être saisie dans le projet")
         used = self.allocated_ips()
         for ip in self._free_candidates(pool):
             if ip not in used:
@@ -211,6 +229,7 @@ class IPPoolRegistry:
                 "netmask": pool.get("netmask"),
                 "total": len(self._free_candidates(pool)),
                 "allocated": sum(1 for a in self._free_candidates(pool) if a in used),
+                "fixed": bool(pool.get("fixed")),
             }
             for role, pool in self._data["pools"].items()
         }

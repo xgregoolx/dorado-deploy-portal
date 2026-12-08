@@ -17,11 +17,17 @@ export interface NetworkInput {
   gateway: string;
   vlan: string;
 }
+/** Adressage : plage où le portail prend les IP, ou adresses imposées saisies dans le projet. */
+export type NetworkMode = "range" | "fixed";
+export const CONTROLLERS = ["A", "B"] as const;
+export type CtrlLetter = (typeof CONTROLLERS)[number];
+export type FixedIps = Record<BayNetworkRole, Record<CtrlLetter, string[]>>;
 
 export interface Network {
   range: string;
   gateway: string;
   vlan: string;
+  mode?: NetworkMode;
   allocated: number;
   total: number;
   netmask: string | null;
@@ -46,6 +52,7 @@ export interface ProjectBay {
   /** IP de management imposées pour les contrôleurs A et B ; vide = prise dans la plage. */
   mgmt_ip_a?: string;
   mgmt_ip_b?: string;
+  fixed_ips?: Partial<Record<BayNetworkRole, Partial<Record<CtrlLetter, string[]>>>>;
 }
 
 export type PreflightLevel = "error" | "warning" | "ok";
@@ -145,7 +152,7 @@ export interface ProjectInput {
     pool_name: string;
     pool_raid: string;
     protocols: AccessProtocol[];
-    networks: Record<NetworkRole, { range: string; gateway: string; vlan: string }>;
+    networks: Record<NetworkRole, NetworkInput & { mode: NetworkMode }>;
   };
   bays: {
     code: string;
@@ -157,6 +164,7 @@ export interface ProjectInput {
     mgmt_ip_a: string;
     mgmt_ip_b: string;
     networks: Record<BayNetworkRole, NetworkInput>;
+    fixed_ips: FixedIps;
   }[];
   replication_params: ReplicationParams;
 }
@@ -428,6 +436,8 @@ export interface PoolSummary {
   allocated: number;
   total: number;
   netmask: string | null;
+  /** Réseau en adresses imposées : IP prises dans les listes du projet. */
+  fixed?: boolean;
 }
 export type PoolsSummary = Partial<Record<string, PoolSummary>>;
 

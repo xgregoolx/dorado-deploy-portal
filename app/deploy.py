@@ -48,6 +48,14 @@ SERVICE_ROLES = ("iscsi", "nfs", "cifs", "nfs+cifs")
 
 
 
+def _auto_ip(pools, role, owner, note):
+    """IP prise dans la plage ; réseau en adresses imposées : demande de la saisir."""
+    try:
+        return pools.allocate(role, owner=owner, note=note)
+    except IPPoolError as e:
+        raise StepFailed(f"{e} (page Projet), puis Réessayer")
+
+
 def _reserve_fixed(pools, ip, owner, label, note):
     """Réserve pour `owner` une IP de management saisie dans le projet ; libère
     l'IP qu'il avait reçue auparavant si elle est différente."""
@@ -301,7 +309,7 @@ class Deployment:
             # IP posée à la main sur le switch (projet) : réservée telle quelle.
             ip = _reserve_fixed(pools, fixed, owner, sw_id.upper(), "switch (IP saisie dans le projet)")
         else:
-            ip = mine[0]["ip"] if mine else pools.allocate("management", owner=owner, note="switch (déploiement)")
+            ip = mine[0]["ip"] if mine else _auto_ip(pools, "management", owner, "switch (déploiement)")
         site = "".join(c for c in (self.project.active_bays(self._data())[0].get("site") or "") if c.isalnum() or c in "-_")
         return ip, mask, (f"{site}_" if site else "") + sw_id.upper()
 
@@ -487,7 +495,7 @@ class Deployment:
                                            "déploiement (IP saisie dans le projet)")
                 continue
             mine = [a for a in pools.allocations("management") if a["owner"] == owner]
-            ips[ctrl] = mine[0]["ip"] if mine else pools.allocate("management", owner=owner, note="déploiement")
+            ips[ctrl] = mine[0]["ip"] if mine else _auto_ip(pools, "management", owner, "déploiement")
         gateway = self._data()["common"]["networks"]["management"].get("gateway") or None
         return ips, mask, gateway
 
