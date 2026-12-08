@@ -552,6 +552,15 @@ class Deployment:
                 raise StepFailed(f"Port MGMT du contrôleur {ctrl} introuvable sur {bay['code']}")
             ports[ctrl] = port.get("IPV4ADDR") or ""
         todo = [c for c in ips if ports[c] != ips[c]]
+        # Vérifié avant toute modification : la baie refuse de changer l'IP d'une
+        # LIF de management utilisée (liens quorum HyperMetro).
+        blocked = {c: users for c in todo if (users := api.management_lif_users(c))}
+        if blocked:
+            detail = "; ".join(f"contrôleur {c} : {', '.join(u)}" for c, u in blocked.items())
+            raise StepFailed(f"{bay['code']} : IP de management à changer ({', '.join(f'{c} {ports[c]} -> {ips[c]}' for c in todo)}) "
+                             f"mais utilisée par HyperMetro ({detail}). La baie refuse le changement tant que le "
+                             "serveur quorum passe par ces IP : retirer le quorum du domaine et ses liens, ou saisir "
+                             "les IP actuelles dans le projet, puis Réessayer")
         session = next((c for c in todo if ports[c] == connected), None)
         changed = []
         for ctrl in [c for c in todo if c != session] + ([session] if session else []):
