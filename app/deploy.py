@@ -537,6 +537,27 @@ class Deployment:
         except DoradoAPIError as e:
             self.log(step, f"{owner_bay['code']} : mot de passe NON aligné ({e}) ; elle accepte celui de l'autre baie")
 
+    def _set_extra_mgmt(self, step, api, bay, ips, mask, gateway, connected):
+        """Baie déjà sur son IP définitive : pose les IP saisies pour C et D si
+        elles ne sont pas déjà en place (A et B ne sont pas touchés)."""
+        done = []
+        for ctrl in ("C", "D"):
+            if ctrl not in ips:
+                continue
+            port = api.get_management_eth_port(ctrl)
+            if port is None:
+                raise StepFailed(f"IP de management saisie pour le contrôleur {ctrl}, mais {bay['code']} "
+                                 f"n'a pas de port MGMT {ctrl} : vider ce champ dans le projet, puis Réessayer")
+            if port.get("IPV4ADDR") == ips[ctrl]:
+                continue
+            if port.get("IPV4ADDR") == connected:
+                raise StepFailed(f"Le portail est connecté à {bay['code']} par l'IP du contrôleur {ctrl} ({connected}) : "
+                                 "mettre l'IP d'accès de la baie sur celle du contrôleur A, puis Réessayer")
+            self.log(step, f"contrôleur {ctrl} -> {ips[ctrl]}/{mask}")
+            api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway)
+            done.append(f"{ctrl} {ips[ctrl]}")
+        return f"management {', '.join(done)} posé" if done else ""
+
     def step_bay_identify(self, step, bay_id):
         bay = self._bay(bay_id)
         expected = (bay.get("license") or {}).get("esn")
@@ -549,11 +570,12 @@ class Deployment:
             if ip != FACTORY_IP and _port_open(ip):
                 with DoradoAPI(ip, bay["user"], bay["password"]) as api:
                     esn = api.get_system_info()["ID"]
-                if esn != expected:
-                    raise StepFailed(f"La baie sur {ip} a l'ESN {esn}, la licence de {bay['code']} est pour {expected}")
+                    if esn != expected:
+                        raise StepFailed(f"La baie sur {ip} a l'ESN {esn}, la licence de {bay['code']} est pour {expected}")
+                    extra = self._set_extra_mgmt(step, api, bay, ips, mask, gateway, connected=ip)
                 if bay["ip"] != ip:
                     self._set_bay_ip(bay_id, ip)
-                return f"{ip} : ESN {esn} (déjà sur son IP de management)"
+                return f"{ip} : ESN {esn} (déjà sur son IP de management)" + (f" · {extra}" if extra else "")
 
         iface = route_iface(FACTORY_IP)
         macs = helper("discover", FACTORY_IP, iface)["macs"]
