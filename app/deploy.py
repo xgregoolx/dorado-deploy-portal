@@ -48,6 +48,10 @@ SERVICE_ROLES = ("iscsi", "nfs", "cifs", "nfs+cifs")
 
 
 
+# Changement d'IP du contrôleur de la session : la réponse ne revient jamais.
+SESSION_CUT_TIMEOUT = 20
+
+
 def _auto_ip(pools, role, owner, note):
     """IP prise dans la plage ; réseau en adresses imposées : demande de la saisir."""
     try:
@@ -566,7 +570,8 @@ class Deployment:
         for ctrl in [c for c in todo if c != session] + ([session] if session else []):
             self.log(step, f"contrôleur {ctrl} : {ports[ctrl] or '–'} -> {ips[ctrl]}/{mask}")
             try:
-                api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway)
+                api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway,
+                                      read_timeout=SESSION_CUT_TIMEOUT if ctrl == session else None)
             except (DoradoAPIError, OSError):
                 if ctrl != session:
                     raise  # la session coupée par son propre changement est attendue
@@ -592,16 +597,18 @@ class Deployment:
             if ip != FACTORY_IP and _port_open(ip):
                 api = DoradoAPI(ip, bay["user"], bay["password"])
                 api.login()
+                changed, session = [], None
                 try:
                     esn = api.get_system_info()["ID"]
                     if esn != expected:
                         raise StepFailed(f"La baie sur {ip} a l'ESN {esn}, la licence de {bay['code']} est pour {expected}")
                     changed, session = self._align_mgmt(step, api, bay, ips, mask, gateway, connected=ip)
                 finally:
-                    try:
-                        api.logout()
-                    except Exception:
-                        pass  # session coupée par le changement d'IP de son contrôleur
+                    if not session:  # session coupée par le changement d'IP de son contrôleur : rien à fermer
+                        try:
+                            api.logout()
+                        except Exception:
+                            pass
                 if changed:
                     # Le portail joint ensuite la baie par l'IP définitive du contrôleur A.
                     self._wait_mgmt(bay, ips["A"])
@@ -643,7 +650,8 @@ class Deployment:
                             continue
                         self.log(step, f"contrôleur {ctrl} -> {ips[ctrl]}/{mask}")
                         try:
-                            api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway)
+                            api.set_management_ip(ctrl, ips[ctrl], mask, gateway=gateway,
+                                                  read_timeout=SESSION_CUT_TIMEOUT if ctrl == "A" else None)
                         except (DoradoAPIError, OSError):
                             if ctrl != "A":
                                 raise

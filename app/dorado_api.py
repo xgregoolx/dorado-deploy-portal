@@ -579,35 +579,38 @@ class DoradoAPI:
         return next((l for l in self.get_lifs() or []
                      if l.get("HOMEPORTNAME") == home and str(l.get("ROLE")) == "6" and l.get("IPV4ADDR")), None)
 
-    def set_management_ip(self, controller, ip, mask, gateway=None):
+    def set_management_ip(self, controller, ip, mask, gateway=None, read_timeout=None):
         """Change l'IP de management d'un contrôleur : PUT lif sur sa LIF de
         management (doc REST 6.1.8, 4.3.85 « Modifying a Logical Port »).
 
         La LIF est désignée par NAME (avec ID, NAME serait un renommage) et
         ADDRESSFAMILY=0 est obligatoire dès qu'une adresse change (sinon
-        « The entered parameter is incorrect »). Vérifié le 2026-12-08 sur
-        10.0.10.101 (6.1.8) jusqu'à la règle métier : la baie refuse tout
-        changement tant qu'un lien quorum HyperMetro part de cette LIF
-        (« The port has been used by other services », cf
-        management_lif_users()). Repli sur eth_port (sans passerelle, absente
+        « The entered parameter is incorrect »). Validé en écriture le
+        2026-12-08 sur 10.0.10.101 (6.1.8) : A et B déplacés puis remis par le
+        déroulé. La baie refuse tout changement tant qu'un lien quorum
+        HyperMetro part de cette LIF (« The port has been used by other
+        services », cf management_lif_users()). Repli sur eth_port (sans passerelle, absente
         de cette interface) si la baie n'expose pas de LIF de management.
 
         ATTENTION : exécuter ceci sur le contrôleur par lequel on est
         actuellement connecté coupe la session en cours (changement d'IP =
         la connexion TCP tombe). Prévoir une reconnexion sur la nouvelle IP
         ensuite, ou faire cette opération en dernier dans le workflow.
+        Passer alors `read_timeout` court (ex. 20 s) : la réponse n'arrive
+        jamais et le délai de lecture par défaut (180 s) serait attendu en vain.
         """
+        extra = {"timeout": (self.TIMEOUT[0], read_timeout)} if read_timeout else {}
         lif = self.get_management_lif(controller)
         payload = {"IPV4ADDR": ip, "IPV4MASK": mask}
         if gateway is not None:
             payload["IPV4GATEWAY"] = gateway
         if lif is not None:
-            return self._request("put", "lif", json={"NAME": lif["NAME"], "ADDRESSFAMILY": 0, **payload})
+            return self._request("put", "lif", json={"NAME": lif["NAME"], "ADDRESSFAMILY": 0, **payload}, **extra)
         port = self.get_management_eth_port(controller)
         if port is None:
             raise DoradoAPIError(f"Port MGMT introuvable pour le contrôleur {controller}")
         return self._request("put", f"eth_port/{port['ID']}",
-                             json={"ID": port["ID"], "IPV4ADDR": ip, "IPV4MASK": mask})
+                             json={"ID": port["ID"], "IPV4ADDR": ip, "IPV4MASK": mask}, **extra)
 
     def management_lif_users(self, controller):
         """Services qui empêchent de changer l'IP de management du contrôleur :
