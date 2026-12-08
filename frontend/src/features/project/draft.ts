@@ -16,7 +16,13 @@ export function draftFromProject(p: Project): Draft {
     bay_count: p.bay_count,
     replication: p.bay_count < 2 ? "none" : p.replication,
     network: p.network,
-    network_params: { user: p.network_params.user, password: "", peer_link: p.network_params.peer_link },
+    network_params: {
+      user: p.network_params.user,
+      password: "",
+      peer_link: p.network_params.peer_link,
+      sw1_ip: p.network_params.sw1_ip ?? "",
+      sw2_ip: p.network_params.sw2_ip ?? "",
+    },
     common: {
       ntp: pad(p.common.ntp, 2),
       dns: pad(p.common.dns, 3),
@@ -45,7 +51,13 @@ export function toInput(d: Draft): ProjectInput {
   return {
     ...d,
     name: d.name.trim(),
-    network_params: { ...d.network_params, user: d.network_params.user.trim(), peer_link: d.network_params.peer_link.trim() },
+    network_params: {
+      ...d.network_params,
+      user: d.network_params.user.trim(),
+      peer_link: d.network_params.peer_link.trim(),
+      sw1_ip: d.network_params.sw1_ip.trim(),
+      sw2_ip: d.network_params.sw2_ip.trim(),
+    },
     common: {
       ...d.common,
       ntp: d.common.ntp.map(trim).filter(Boolean),

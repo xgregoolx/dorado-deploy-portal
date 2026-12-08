@@ -169,6 +169,24 @@ def _check_bays(checks, data, bays, license_dir):
                    f"{' et '.join(labels)} ont la licence de l'ESN {esn}.", "licenses")
 
 
+def _check_switch_ips(checks, data, pools):
+    """IP de management saisies pour les switchs : dans la plage, pas prises par autre chose."""
+    np = data["network_params"]
+    addresses = set(pools.addresses("management"))
+    fixed = [(sw, np.get(f"{sw}_ip")) for sw in ("sw1", "sw2") if np.get(f"{sw}_ip")]
+    for sw, ip in fixed:
+        holder = pools.owner_of(ip)
+        if addresses and ip not in addresses:
+            _check(checks, f"switch.{sw}.ip", "error", f"IP de {sw.upper()} hors plage de management",
+                   f"{ip} n'est pas dans {data['common']['networks']['management'].get('range')}.", "switches")
+        elif holder not in (None, f"{sw}:MEth0/0/0"):
+            _check(checks, f"switch.{sw}.ip", "error", f"IP de {sw.upper()} déjà attribuée",
+                   f"{ip} est attribuée à {holder}.", "switches")
+        else:
+            _check(checks, f"switch.{sw}.ip", "ok", f"IP de {sw.upper()}",
+                   f"{ip} (posée à la main : amorçage console inutile si le switch répond en NETCONF).", "switches")
+
+
 def _check_switches(checks, data):
     from app.switch_console import serial_devices
     from app.vlans import VlanCatalog
@@ -303,6 +321,7 @@ def run(project, license_dir, switches_count=0):
 
     if data.get("network") == "huawei":
         _check_switches(checks, data)
+        _check_switch_ips(checks, data, IPPoolRegistry(project.pool_file))
 
     _check_station(checks, bays)
 

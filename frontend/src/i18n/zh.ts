@@ -109,13 +109,17 @@ export const zh: Messages = {
     },
     switches: {
       title: "华为交换机",
-      hint: "Console 初始配置参数。每台交换机的管理 IP（MEth0/0/0）从管理网段分配。",
+      hint: "Console 初始配置参数。每台交换机的管理 IP（MEth0/0/0）从管理网段分配，除非在下方填写。",
       user: "门户账户",
       userHint: "至少 6 个字符。",
       password: "密码",
       passwordHint: "8 到 16 个字符：数字、小写、大写、特殊字符。同时用于 Console。",
       peerLink: "Peer-link 端口",
       peerLinkHint: "两台交换机之间的链路，用逗号分隔。",
+      sw1Ip: "SW1 管理 IP",
+      sw2Ip: "SW2 管理 IP",
+      ipAuto: "自动",
+      ipHint: "若已手动配置 IP（未使用 Console），请填写：门户将使用该 IP，而不是从网段中分配。",
     },
     site: {
       title: "项目",

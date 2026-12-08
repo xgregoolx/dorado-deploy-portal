@@ -354,7 +354,7 @@ export function ReplicationSection({ draft, update }: SectionProps) {
 export function SwitchesSection({ draft, update, hasPassword }: SectionProps & { hasPassword: boolean }) {
   const t = useT();
   const s = t.project.switches;
-  const set = (field: "user" | "password" | "peer_link") => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (field: "user" | "password" | "peer_link" | "sw1_ip" | "sw2_ip") => (e: React.ChangeEvent<HTMLInputElement>) =>
     update((d) => void (d.network_params[field] = e.target.value));
   return (
     <Section id="switches" title={s.title} description={s.hint} delay={0.1}>
@@ -375,6 +375,10 @@ export function SwitchesSection({ draft, update, hasPassword }: SectionProps & {
           onChange={set("password")}
         />
         <Field label={s.peerLink} hint={s.peerLinkHint} value={draft.network_params.peer_link} onChange={set("peer_link")} mono />
+        <Field label={s.sw1Ip} hint={s.ipHint} placeholder={s.ipAuto} inputMode="decimal"
+          value={draft.network_params.sw1_ip} onChange={set("sw1_ip")} mono />
+        <Field label={s.sw2Ip} hint={s.ipHint} placeholder={s.ipAuto} inputMode="decimal"
+          value={draft.network_params.sw2_ip} onChange={set("sw2_ip")} mono />
       </div>
     </Section>
   );

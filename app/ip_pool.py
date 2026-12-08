@@ -147,6 +147,15 @@ class IPPoolRegistry:
         if len(self._data["allocations"]) != before:
             self._save()
 
+    def addresses(self, role):
+        """Adresses du pool `role` (liste vide si le pool n'existe pas)."""
+        pool = self._data["pools"].get(role)
+        return list(pool["addresses"]) if pool else []
+
+    def owner_of(self, ip):
+        """Propriétaire de l'allocation de `ip`, None si l'IP est libre."""
+        return next((a["owner"] for a in self._data["allocations"] if a["ip"] == ip), None)
+
     def allocations(self, role=None):
         if role is None:
             return list(self._data["allocations"])

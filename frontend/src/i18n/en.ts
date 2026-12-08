@@ -110,13 +110,17 @@ export const en: Messages = {
     },
     switches: {
       title: "Huawei switches",
-      hint: "Console bootstrap settings. Each switch's management IP (MEth0/0/0) comes from the management range.",
+      hint: "Console bootstrap settings. Each switch's management IP (MEth0/0/0) comes from the management range unless entered below.",
       user: "Portal account",
       userHint: "At least 6 characters.",
       password: "Password",
       passwordHint: "8 to 16 characters: digit, lowercase, uppercase, special. Also set on the console.",
       peerLink: "Peer-link ports",
       peerLinkHint: "Link between the two switches, comma-separated.",
+      sw1Ip: "SW1 management IP",
+      sw2Ip: "SW2 management IP",
+      ipAuto: "Automatic",
+      ipHint: "Fill in if the IP was set by hand (no console): the portal uses it instead of picking one from the range.",
     },
     site: {
       title: "Job",

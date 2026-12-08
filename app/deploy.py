@@ -264,7 +264,21 @@ class Deployment:
             raise StepFailed("Masque de management inconnu : déclarer la plage de management en CIDR")
         owner = f"{sw_id}:MEth0/0/0"
         mine = [a for a in pools.allocations("management") if a["owner"] == owner]
-        ip = mine[0]["ip"] if mine else pools.allocate("management", owner=owner, note="switch (déploiement)")
+        fixed = self._data()["network_params"].get(f"{sw_id}_ip")
+        if fixed:
+            # IP posée à la main sur le switch (projet) : réservée telle quelle.
+            if fixed not in pools.addresses("management"):
+                raise StepFailed(f"IP de {sw_id.upper()} ({fixed}) hors de la plage de management du projet")
+            holder = pools.owner_of(fixed)
+            if holder not in (None, owner):
+                raise StepFailed(f"IP de {sw_id.upper()} ({fixed}) déjà attribuée à {holder}")
+            for a in mine:
+                if a["ip"] != fixed:
+                    pools.release(a["ip"])
+            pools.reserve(fixed, "management", owner, note="switch (IP saisie dans le projet)")
+            ip = fixed
+        else:
+            ip = mine[0]["ip"] if mine else pools.allocate("management", owner=owner, note="switch (déploiement)")
         site = "".join(c for c in (self.project.active_bays(self._data())[0].get("site") or "") if c.isalnum() or c in "-_")
         return ip, mask, (f"{site}_" if site else "") + sw_id.upper()
 

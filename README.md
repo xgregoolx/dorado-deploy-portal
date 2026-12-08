@@ -138,6 +138,44 @@ switch 1, puis sur le switch 2. Après l'amorçage, tout passe par le réseau
 (NETCONF sur SSH, port 22). Le préflight signale un mot de passe, un VLAN ou
 un adaptateur console manquant.
 
+**Sans accès console** (portail installé loin des switchs, par exemple sur la
+machine quorum) : l'ingénieur pose lui-même l'IP de management et l'accès
+NETCONF sur chaque switch, puis saisit ces IP dans le projet (« IP de
+management SW1 / SW2 », section Switchs Huawei). Le portail réserve ces IP dans
+la plage de management et, s'il joint le switch en NETCONF avec le compte du
+projet, saute l'amorçage console et enchaîne VLAN, M-LAG et VLAN des ports.
+Configuration minimale à appliquer sur chaque switch :
+
+```
+system-view
+sysname <nom>
+aaa
+ local-user <compte> password irreversible-cipher <mot de passe>
+ local-user <compte> privilege level 3
+ local-user <compte> service-type ssh http
+ local-user <compte> password-force-change disable
+ quit
+interface MEth0/0/0
+ ip address <IP> <masque>
+ quit
+stelnet server enable
+snetconf server enable
+ssh server-source -i MEth0/0/0
+ssh user <compte>
+ssh user <compte> authentication-type password
+ssh user <compte> service-type all
+user-interface vty 0 4
+ authentication-mode aaa
+ protocol inbound ssh
+ quit
+commit
+return
+save
+```
+
+(`commit` ne sert qu'en mode de validation en deux temps ; sinon la commande
+est refusée sans conséquence.)
+
 ### Serveur quorum (HyperMetro)
 
 Le quorum tourne dans un conteneur Docker, soit sur le poste du portail (mode

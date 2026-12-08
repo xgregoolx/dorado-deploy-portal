@@ -40,7 +40,10 @@ NETWORK_VENDORS = ("huawei", "other")
 DEFAULT_NETWORK = "huawei"
 # Switchs Huawei (déroulé guidé, cf app/deploy.py) : compte créé à l'amorçage
 # console (nom >= 6 caractères), ports du peer-link M-LAG (DAC inter-switch).
-NETWORK_DEFAULTS = {"user": "portal", "password": "", "peer_link": "40GE1/0/1,40GE1/0/2"}
+# sw1_ip / sw2_ip : IP de management (MEth0/0/0) posée à la main sur le switch.
+# Vide : le déroulé en prend une dans la plage de management.
+NETWORK_DEFAULTS = {"user": "portal", "password": "", "peer_link": "40GE1/0/1,40GE1/0/2", "sw1_ip": "", "sw2_ip": ""}
+SWITCH_IDS = ("sw1", "sw2")
 NETWORK_ROLES = ["management", "iscsi", "nfs", "cifs", "replication"]
 # Protocoles d'accès des hosts. FC : pas de LIF ni de réseau IP de service,
 # les initiateurs sont des WWPN et le zoning est fait par l'équipe SAN.
@@ -372,6 +375,17 @@ class Project:
             np["peer_link"] = ",".join(p.strip() for p in str(src.get("peer_link") or np["peer_link"]).split(",") if p.strip())
             if src.get("password"):
                 np["password"] = _check_switch_password(src["password"])
+            for sw in SWITCH_IDS:
+                if f"{sw}_ip" in src:
+                    value = str(src.get(f"{sw}_ip") or "").strip()
+                    if value:
+                        try:
+                            value = str(ipaddress.IPv4Address(value))
+                        except ValueError:
+                            raise ProjectError(f"IP de management de {sw.upper()} invalide : {value}")
+                    np[f"{sw}_ip"] = value
+            if np["sw1_ip"] and np["sw1_ip"] == np["sw2_ip"]:
+                raise ProjectError("Les deux switchs ont la même IP de management")
         if data["network"] == "huawei" and len(data["network_params"]["user"]) < 6:
             raise ProjectError("Compte des switchs : 6 caractères minimum (« admin » est refusé par le switch)")
 

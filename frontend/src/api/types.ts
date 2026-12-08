@@ -101,7 +101,7 @@ export interface Project {
   bay_count: 1 | 2;
   replication: ReplicationType;
   network: NetworkVendor;
-  network_params: { user: string; peer_link: string; has_password: boolean };
+  network_params: { user: string; peer_link: string; sw1_ip: string; sw2_ip: string; has_password: boolean };
   common: {
     ntp: string[];
     dns: string[];
@@ -123,7 +123,7 @@ export interface ProjectInput {
   bay_count: number;
   replication: ReplicationType;
   network: NetworkVendor;
-  network_params: { user: string; password: string; peer_link: string };
+  network_params: { user: string; password: string; peer_link: string; sw1_ip: string; sw2_ip: string };
   common: {
     ntp: string[];
     dns: string[];

@@ -109,13 +109,17 @@ export const fr = {
     },
     switches: {
       title: "Switchs Huawei",
-      hint: "Paramètres de l'amorçage par la console. L'IP de management de chaque switch (MEth0/0/0) est prise dans la plage de management.",
+      hint: "Paramètres de l'amorçage par la console. L'IP de management de chaque switch (MEth0/0/0) est prise dans la plage de management, sauf si elle est saisie ci-dessous.",
       user: "Compte du portail",
       userHint: "6 caractères minimum.",
       password: "Mot de passe",
       passwordHint: "8 à 16 caractères : chiffre, minuscule, majuscule, spécial. Aussi posé sur la console.",
       peerLink: "Ports du peer-link",
       peerLinkHint: "Lien entre les deux switchs, séparés par des virgules.",
+      sw1Ip: "IP de management SW1",
+      sw2Ip: "IP de management SW2",
+      ipAuto: "Automatique",
+      ipHint: "À remplir si l'IP a été posée à la main (sans console) : le portail l'utilise au lieu d'en prendre une dans la plage.",
     },
     site: {
       title: "Chantier",
