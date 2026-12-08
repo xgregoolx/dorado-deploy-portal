@@ -12,6 +12,7 @@
 !/frontend/
 !/quorum_docker/
 !/tests/
+!/docs/
 
 # Python
 __pycache__/

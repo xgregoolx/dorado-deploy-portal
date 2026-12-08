@@ -62,6 +62,7 @@ def _expected_links(local, remote):
         same += sum(1 for r in remote if r.get("IPV4ADDR") and ipaddress.ip_address(r["IPV4ADDR"]) in net)
     return same or len(local) * len(remote)
 
+
 class StepError(Exception):
     pass
 

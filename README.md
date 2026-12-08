@@ -57,6 +57,15 @@ toute la gamme actuelle.
 > baies et des switchs en clair dans `backups/`. À utiliser sur un poste
 > d'intégration dédié.
 
+## Documentation
+
+- [Réseaux et adressage IP](docs/reseaux.md) : plages, adresses imposées,
+  plage par baie, 2ᵉ sous-réseau FT1/FT2, VLAN, pools, contrôles ;
+- [Déroulé de déploiement](docs/deroule.md) : étapes, réplication, opérations
+  sur une baie existante ;
+- [Architecture](docs/architecture.md) : modules, API, frontend, données ;
+- [Quorum HyperMetro](hypermetro.md) et [conteneur quorum](quorum_docker/README.md).
+
 ## Poste d'intégration
 
 **Linux obligatoire** pour le déroulé guidé (testé sous Ubuntu 24.04, Python 3.12).
