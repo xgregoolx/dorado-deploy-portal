@@ -76,6 +76,7 @@ export function draftFromProject(p: Project): Draft {
     common: {
       ntp: pad(p.common.ntp, 2),
       dns: pad(p.common.dns, 3),
+      timezone: p.common.timezone || "Europe/Paris",
       mtu: p.common.mtu,
       naming_template: p.common.naming_template,
       pool_name: p.common.pool_name,
@@ -112,6 +113,7 @@ export function toInput(d: Draft): ProjectInput {
       ...d.common,
       ntp: d.common.ntp.map(trim).filter(Boolean),
       dns: d.common.dns.map(trim).filter(Boolean),
+      timezone: d.common.timezone.trim(),
       naming_template: d.common.naming_template.trim(),
       pool_name: d.common.pool_name.trim(),
       networks: Object.fromEntries(

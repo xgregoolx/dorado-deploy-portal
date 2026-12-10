@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
 import { useT } from "@/i18n";
 import { cn, fmt } from "@/lib/utils";
@@ -161,6 +162,19 @@ export function BaysSection({ draft, update, hasPassword }: SectionProps & { has
   );
 }
 
+/** Fuseaux proposés : liste IANA du navigateur, Europe/Paris en tête (défaut du projet). */
+const DEFAULT_TIMEZONE = "Europe/Paris";
+function timezones(current: string): string[] {
+  let all: string[] = [];
+  try {
+    all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    all = [];
+  }
+  const rest = [...new Set([...all, "UTC", current])].filter((z) => z && z !== DEFAULT_TIMEZONE).sort();
+  return [DEFAULT_TIMEZONE, ...rest];
+}
+
 /** Niveaux RAID proposés pour le pool (cf app/base_config.py RAID_CHOICES). */
 const POOL_RAIDS = ["2", "5", "11"];
 
@@ -183,6 +197,17 @@ export function CommonSection({ draft, update }: SectionProps) {
           {draft.common.dns.map((v, i) => (
             <Input key={i} value={v} onChange={list("dns", i)} className="font-mono text-[13px]" placeholder={i === 0 ? "10.0.0.53" : ""} inputMode="decimal" />
           ))}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="common-tz">{t.project.common.timezone}</Label>
+          <Select id="common-tz" className="max-w-64" value={draft.common.timezone} onChange={(e) => update((d) => void (d.common.timezone = e.target.value))}>
+            {timezones(draft.common.timezone).map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </Select>
+          <p className="text-xs text-muted-foreground">{t.project.common.timezoneHint}</p>
         </div>
         <Field
           label={t.project.common.mtu}

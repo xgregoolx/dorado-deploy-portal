@@ -58,6 +58,8 @@ DEFAULT_TEMPLATE = "{SITE}_{BAY}_CTRL{CTRL}_{ROLE}{PORTNUM}"
 # Storage pool créé par le déroulé guidé sur chaque baie (tous les disques).
 DEFAULT_POOL_NAME = "StoragePool001"
 DEFAULT_POOL_RAID = "5"  # RAID 6, défaut Huawei
+DEFAULT_TIMEZONE = "Europe/Paris"
+_TIMEZONE_RE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+\-]+){1,2})$")
 POOL_NAME_RE = r"[A-Za-z0-9_.-]{1,31}"
 REPLICATION_DEFAULTS = {
     "quorum_ip": "",
@@ -300,7 +302,7 @@ class Project:
             "bay_count": max(1, len(project_bays)),
             "replication": "hypermetro" if len(project_bays) > 1 else "none",
             "common": {
-                "ntp": [], "dns": [], "mtu": DoradoAPI.DEFAULT_LIF_MTU,
+                "ntp": [], "dns": [], "timezone": DEFAULT_TIMEZONE, "mtu": DoradoAPI.DEFAULT_LIF_MTU,
                 "naming_template": naming["template"] or DEFAULT_TEMPLATE,
                 "networks": {role: {"range": p["range"], "gateway": ""} for role, p in pools.items()},
             },
@@ -313,6 +315,7 @@ class Project:
         common = data.setdefault("common", {})
         common.setdefault("ntp", [])
         common.setdefault("dns", [])
+        common.setdefault("timezone", DEFAULT_TIMEZONE)
         common.setdefault("mtu", DoradoAPI.DEFAULT_LIF_MTU)
         common.setdefault("naming_template", DEFAULT_TEMPLATE)
         common.setdefault("pool_name", DEFAULT_POOL_NAME)
@@ -538,6 +541,10 @@ class Project:
         dc = data["common"]
         dc["ntp"] = _servers(common.get("ntp"), 2, "NTP")
         dc["dns"] = _servers(common.get("dns"), 3, "DNS")
+        timezone = str(common.get("timezone") or "").strip() or DEFAULT_TIMEZONE
+        if not _TIMEZONE_RE.match(timezone):
+            raise ProjectError(f"Fuseau horaire invalide : {timezone} (ex. Europe/Paris)")
+        dc["timezone"] = timezone
         try:
             dc["mtu"] = int(common.get("mtu") or DoradoAPI.DEFAULT_LIF_MTU)
         except (TypeError, ValueError):
@@ -782,6 +789,12 @@ class Project:
                 except ValueError:
                     dns = []
                 steps.append(_compare_step("dns", "DNS", dns, common["dns"]))
+
+                try:
+                    tz = api.get_timezone()
+                    steps.append(_compare_step("timezone", "Fuseau horaire", [tz] if tz else [], [common["timezone"]]))
+                except DoradoAPIError:
+                    pass
 
                 lifs = api.get_lifs() or []
                 roles = {}

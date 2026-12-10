@@ -76,6 +76,7 @@ def _collect_bay(bay, data):
         out["pools"] = (_safe(lambda: base_config.pool_status(api), err, "pool") or {}).get("pools", [])
         out["ntp"] = (_safe(lambda: base_config.ntp_status(api), err, "NTP") or {}).get("servers", [])
         out["dns"] = (_safe(lambda: base_config.dns_status(api), err, "DNS") or {}).get("servers", [])
+        out["timezone"] = _safe(api.get_timezone, err, "fuseau horaire") or ""
         lifs = _safe(api.get_lifs, err, "LIF") or []
         out["lifs"] = sorted(({"name": l.get("NAME"), "role": _service_role_label(l), "port": l.get("HOMEPORTNAME"),
                                "ip": l.get("IPV4ADDR"), "mask": l.get("IPV4MASK")} for l in lifs),
@@ -171,6 +172,7 @@ def collect(project, deployment_state=None):
                     "replication": data["replication"], "network": data.get("network"),
                     "protocols": data["common"]["protocols"], "replication_link": data["replication_params"]["link"],
                     "ntp": data["common"]["ntp"], "dns": data["common"]["dns"],
+                    "timezone": data["common"].get("timezone") or "",
                     "networks": {r: {"range": n["range"], "gateway": n["gateway"]} for r, n in data["common"]["networks"].items() if n["range"]}
                     | {f"{r} FT2": {"range": n["ft2"]["range"], "gateway": n["ft2"]["gateway"]}
                        for r, n in data["common"]["networks"].items() if (n.get("ft2") or {}).get("range")}
@@ -383,6 +385,7 @@ def render(report):
 
     s.append("<section><h2>Variables communes</h2>" + _kv([
         ("NTP", _esc(", ".join(p["ntp"]) or "–")), ("DNS", _esc(", ".join(p["dns"]) or "–")),
+        ("Fuseau horaire", _esc(p.get("timezone") or "–")),
         *[(f"Réseau {ROLE_LABEL.get(r.split('|')[0], r.split('|')[0])}" + (f" {r.split('|')[1]}" if "|" in r else ""), f"<code>{_esc(n['range'])}</code>" + (f" · passerelle <code>{_esc(n['gateway'])}</code>" if n["gateway"] else ""))
           for r, n in p["networks"].items()],
     ]) + "</section>")
@@ -399,6 +402,7 @@ def render(report):
             ("Licence", _esc(lic.get("serial")) + (f" · expiration {_esc(lic['expires'])}" if lic.get("expires") else "")),
             ("Fonctions licenciées", _esc(", ".join(lic.get("features", [])) or "–")),
             ("NTP / DNS", _esc(", ".join(b.get("ntp", [])) or "–") + " / " + _esc(", ".join(b.get("dns", [])) or "–")),
+            ("Fuseau horaire", _esc(b.get("timezone") or "–")),
         ])
         body += "<h3>Storage pool</h3>" + _table(["Nom", "RAID", "Capacité", "Libre", "État"],
                                                  [[_esc(x["name"]), _esc(x["raid"]), f"{x['total_tb']} To", f"{x['free_tb']} To",

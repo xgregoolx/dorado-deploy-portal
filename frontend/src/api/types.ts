@@ -133,6 +133,7 @@ export interface Project {
   common: {
     ntp: string[];
     dns: string[];
+    timezone: string;
     mtu: number;
     naming_template: string;
     pool_name: string;
@@ -155,6 +156,7 @@ export interface ProjectInput {
   common: {
     ntp: string[];
     dns: string[];
+    timezone: string;
     mtu: number;
     naming_template: string;
     pool_name: string;
@@ -580,6 +582,7 @@ export interface LunsResponse {
     groups: LunGroupStatus[];
     pools: { id: string; name: string; free_gib: number | null }[];
     other_luns: { name: string; size_gib: number | null; id: string }[];
+    host_groups?: string[];
   };
   status_error?: string;
 }

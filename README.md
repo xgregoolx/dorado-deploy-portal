@@ -23,7 +23,7 @@ de la sortie d'usine jusqu'au rapport d'installation.
   ARP et ESN de la licence, puis IP de management définitives : prises dans la
   plage, ou **imposées par le client** contrôleur par contrôleur (section Baies
   du projet) ;
-- licence, storage pool, NTP, DNS ;
+- licence, storage pool, NTP, DNS, fuseau horaire (Europe/Paris par défaut) ;
 - interfaces de service (iSCSI, NFS, CIFS) et de réplication, choix des ports
   sur la vue arrière ; ports FC (WWPN à transmettre pour le zoning) ;
 - plages IP par rôle communes aux baies, ou **une plage par baie** (salles ou
@@ -41,7 +41,7 @@ de la sortie d'usine jusqu'au rapport d'installation.
   suivante) ; une IP peut aussi être saisie à la création d'une LIF ;
 - inspection de mise en service (checklist « Site Deployment Quality Inspection »)
   et rapports HTML ;
-- hosts, initiateurs, LUN et mapping.
+- hosts, initiateurs, LUN et mapping (tailles saisies en Gio ou Tio, groupe de hosts choisi dans une liste).
 
 **Réplication entre deux baies** :
 - HyperMetro : compte remote device administrator, remote device, domaine

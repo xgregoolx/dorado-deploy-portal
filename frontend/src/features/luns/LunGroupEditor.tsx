@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
-import { formatLuns, generateSeries, parseLuns } from "./lun-text";
+import { fmt } from "@/lib/utils";
+import { formatLuns, formatSize, generateSeries, parseLuns, preferredUnit, type SizeUnit } from "./lun-text";
 
 export function emptyGroup(meta: LunsResponse, bayId: string): LunGroupDecl {
   const hm = meta.replication === "hypermetro" && meta.bays.length > 1;
@@ -47,9 +48,15 @@ function EditorForm({
   const hmPossible = meta.replication === "hypermetro" && meta.bays.length > 1;
   const hrPossible = meta.replication === "hyperreplication" && meta.bays.length > 1;
   const [g, setG] = useState<LunGroupDecl>(initial);
-  const [lunText, setLunText] = useState(formatLuns(initial.luns));
+  const [unit, setUnit] = useState<SizeUnit>(preferredUnit(initial.luns));
+  const [lunText, setLunText] = useState(formatLuns(initial.luns, unit));
   const [useCg, setUseCg] = useState(Boolean(initial.consistency_group));
-  const [series, setSeries] = useState({ prefix: "", count: 4, size: 1024 });
+  const [series, setSeries] = useState({ prefix: "", count: 4, size: unit === "TiB" ? 1 : 1024 });
+  const parsed = parseLuns(lunText, unit);
+  const totalGib = parsed.every((x) => Number.isFinite(x.size_gib)) ? parsed.reduce((s, x) => s + x.size_gib, 0) : null;
+  const sizeLabels = { gib: l.gib, tib: l.tib };
+  // Groupes de hosts proposés : déclarés dans le projet, présents sur la baie, et la valeur courante.
+  const hostGroups = [...new Set([...meta.host_groups, ...(meta.status?.host_groups ?? []), ...(initial.host_group ? [initial.host_group] : [])])].sort();
   const set = <K extends keyof LunGroupDecl>(key: K, value: LunGroupDecl[K]) => setG((x) => ({ ...x, [key]: value }));
   const replicated = g.hypermetro || Boolean(g.rep_mode);
 
@@ -64,7 +71,7 @@ function EditorForm({
       consistency_group: replicated && useCg ? g.consistency_group.trim() : "",
       // Groupe répliqué : toujours les deux baies (le serveur l'impose aussi).
       bays: replicated ? meta.bays.map((b) => b.id) : g.bays,
-      luns: parseLuns(lunText),
+      luns: parsed,
     });
   };
 
@@ -81,12 +88,15 @@ function EditorForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="lg-hg">{l.hostGroup}</Label>
-          <Input id="lg-hg" list="lg-host-groups" value={g.host_group} onChange={(e) => set("host_group", e.target.value)} placeholder={l.hostGroupHint} />
-          <datalist id="lg-host-groups">
-            {meta.host_groups.map((hg) => (
-              <option key={hg} value={hg} />
+          <Select id="lg-hg" value={g.host_group} onChange={(e) => set("host_group", e.target.value)}>
+            <option value="">{l.hostGroupHint}</option>
+            {hostGroups.map((hg) => (
+              <option key={hg} value={hg}>
+                {hg}
+              </option>
             ))}
-          </datalist>
+          </Select>
+          {!hostGroups.length && <p className="text-xs text-muted-foreground">{l.hostGroupNone}</p>}
         </div>
       </div>
 
@@ -148,8 +158,27 @@ function EditorForm({
       )}
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="lg-luns">{l.lunsField}</Label>
-        <Textarea id="lg-luns" rows={6} className="font-mono text-xs" value={lunText} onChange={(e) => setLunText(e.target.value)} placeholder={"LUN_ESX_01 1024\nLUN_ESX_02 1024"} />
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <Label htmlFor="lg-luns">{l.lunsField}</Label>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="lg-unit" className="text-xs text-muted-foreground">{l.unit}</Label>
+            <Select id="lg-unit" className="w-24" value={unit} onChange={(e) => setUnit(e.target.value as SizeUnit)}>
+              <option value="GiB">{l.gib}</option>
+              <option value="TiB">{l.tib}</option>
+            </Select>
+          </div>
+        </div>
+        <Textarea
+          id="lg-luns"
+          rows={6}
+          className="font-mono text-xs"
+          value={lunText}
+          onChange={(e) => setLunText(e.target.value)}
+          placeholder={unit === "TiB" ? "LUN_ESX_01 2\nLUN_ESX_02 2" : "LUN_ESX_01 1024\nLUN_ESX_02 1024"}
+        />
+        <p className="text-xs text-muted-foreground">
+          {totalGib === null ? l.sizeInvalid : fmt(l.sizeTotal, { n: parsed.length, size: formatSize(totalGib, sizeLabels), gib: totalGib })}
+        </p>
       </div>
       <div className="rounded-lg border bg-muted/30 p-3">
         <div className="mb-2 text-xs font-medium text-muted-foreground">{l.generate}</div>
@@ -163,13 +192,13 @@ function EditorForm({
             <Input id="lg-count" type="number" min={1} max={512} className="w-20" value={series.count} onChange={(e) => setSeries((s) => ({ ...s, count: Number(e.target.value) }))} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="lg-size" className="text-xs">{l.size}</Label>
-            <Input id="lg-size" type="number" min={1} className="w-24" value={series.size} onChange={(e) => setSeries((s) => ({ ...s, size: Number(e.target.value) }))} />
+            <Label htmlFor="lg-size" className="text-xs">{fmt(l.size, { unit: unit === "TiB" ? l.tib : l.gib })}</Label>
+            <Input id="lg-size" type="number" min={unit === "TiB" ? 0.01 : 1} step="any" className="w-24" value={series.size} onChange={(e) => setSeries((s) => ({ ...s, size: Number(e.target.value) }))} />
           </div>
           <Button
             variant="outline"
             size="sm"
-            disabled={!series.prefix.trim() || series.count < 1 || series.size < 1}
+            disabled={!series.prefix.trim() || series.count < 1 || !(series.size > 0)}
             onClick={() => setLunText((text) => generateSeries(text, series.prefix.trim(), series.count, series.size))}
           >
             <ListPlus />

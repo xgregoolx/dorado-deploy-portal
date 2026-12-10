@@ -735,6 +735,14 @@ class Deployment:
                     done.append(f"{label} appliqué")
                 else:
                     done.append(f"{label} conforme")
+
+            timezone = common.get("timezone")
+            if timezone and api.get_timezone() != timezone:
+                self.log(step, f"fuseau horaire : {timezone}")
+                api.set_timezone(timezone)
+                done.append(f"fuseau {timezone} appliqué")
+            elif timezone:
+                done.append("fuseau conforme")
         return " · ".join(done)
 
     def step_bay_lifs(self, step, bay_id):

@@ -218,6 +218,7 @@ def bay_status(api, groups, bay_id):
         "pools": [{"id": p["ID"], "name": p["NAME"], "free_gib": _gib(p.get("USERFREECAPACITY"))} for p in view.pools],
         "other_luns": [{"name": n, "size_gib": _gib(l.get("CAPACITY")), "id": l["ID"]}
                        for n, l in view.luns.items() if n not in declared],
+        "host_groups": sorted(view.host_groups),
     }
 
 

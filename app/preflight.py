@@ -371,7 +371,7 @@ def build_plan(data, bays):
         plan.append({"id": f"{bay['id']}.identify", "title": f"{code} : identification et management",
                      "detail": "Scan ARP sur l'IP d'usine, épinglage de la MAC, lecture de l'ESN, IP de management définitive."})
         plan.append({"id": f"{bay['id']}.base", "title": f"{code} : configuration",
-                     "detail": f"Licence, storage pool {data['common']['pool_name']}, NTP et DNS."})
+                     "detail": f"Licence, storage pool {data['common']['pool_name']}, NTP, DNS et fuseau horaire."})
         lif_parts = (["service"] if ip_service_roles(data) else []) + (["réplication"] if replication_over_ip(data) else [])
         if lif_parts:
             plan.append({"id": f"{bay['id']}.lifs", "title": f"{code} : interfaces",

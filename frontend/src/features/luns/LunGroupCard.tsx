@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { cn, fmt } from "@/lib/utils";
+import { formatSize } from "./lun-text";
 
 function Flag({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -72,7 +73,7 @@ export function LunGroupCard({
             {targeted && status && <StateBadge state={status.state} />}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <span>{fmt(l.lunsCount, { n: group.luns.length, size: total })}</span>
+            <span>{fmt(l.lunsCount, { n: group.luns.length, size: formatSize(total, { gib: l.gib, tib: l.tib }) })}</span>
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <Link2 className="size-3" />
@@ -105,7 +106,7 @@ export function LunGroupCard({
           return (
             <li key={lun.name} className="flex flex-wrap items-center gap-2 rounded-md bg-muted/40 px-2.5 py-1.5 text-xs">
               <span className="font-mono font-medium">{lun.name}</span>
-              <span className="text-muted-foreground">{lun.size_gib} {l.gib}</span>
+              <span className="text-muted-foreground">{formatSize(lun.size_gib, { gib: l.gib, tib: l.tib })}</span>
               {targeted && s && (
                 <span className="ml-auto flex items-center gap-2">
                   <Flag ok={s.exists && s.size_ok} label={s.exists ? `${s.real_gib} ${l.gib}` : t.ops.state.todo} />

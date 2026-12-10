@@ -562,6 +562,17 @@ class DoradoAPI:
     def get_ntp(self):
         return self._request("get", "ntp_client_config")
 
+    def get_timezone(self):
+        """GET system_timezone -> nom long (ex. "Europe/Paris"), doc 6.1.8 4.3.175."""
+        data = self._request("get", "system_timezone")
+        if isinstance(data, list):
+            data = data[0] if data else {}
+        return (data or {}).get("CMO_SYS_TIME_ZONE_NAME") or ""
+
+    def set_timezone(self, name):
+        """PUT system_timezone {"CMO_SYS_TIME_ZONE_NAME"}, doc 6.1.8 4.3.106."""
+        return self._request("put", "system_timezone", json={"CMO_SYS_TIME_ZONE_NAME": name})
+
     def set_dns(self, dns_servers):
         """PUT DNS_Server {"ADDRESS": '["a.b.c.d", ...]'} - confirmé en écriture
         sur 10.0.10.101 le 2026-10-07 (roundtrip testé et revert OK).
