@@ -69,6 +69,7 @@ export function PortGlyph({ port, x, y, w, h, label, ctx, static: isStatic = fal
   return (
     <g
       transform={`translate(${x} ${y})`}
+      data-port={port.location ?? port.name}
       {...(interactive
         ? {
             role: "button",

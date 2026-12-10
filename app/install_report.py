@@ -222,19 +222,6 @@ def _views_bundle():
         return None
 
 
-def hardware_data(report):
-    """Données des vues matérielles : châssis des baies, inventaire des switchs et,
-    par port switch, le rôle du port Dorado câblé dessus (table MAC)."""
-    links = {}
-    for l in report["links"]:
-        links.setdefault(l["switch"], {})[l["switch_port"]] = {"role": l["role"], "remote": f"{l['bay_code']} {l['bay_port']}"}
-    return {
-        "bays": [{"id": b["id"], "chassis": b["chassis"]} for b in report["bays"] if b.get("chassis")],
-        "switches": [{"id": sw["id"], "inventory": sw["inventory"], "peer_link_ports": (sw.get("mlag") or {}).get("peer_link_ports", []),
-                      "links": links.get(sw["id"], {})} for sw in report["switches"] if sw.get("inventory")],
-    }
-
-
 def _rooms(report):
     """Équipements groupés par salle : avec deux paires de switchs, SW1/SW2 + 1re baie
     en salle 1 et SW3/SW4 + 2e baie en salle 2 ; sinon un seul groupe."""
@@ -247,6 +234,25 @@ def _rooms(report):
         site = room_bays[0].get("site") if room_bays else None
         out.append((f"Salle {i + 1}" + (f" · {site}" if site else ""), [sw for sw in switches if sw["id"] in pair], room_bays))
     return out
+
+
+def hardware_data(report):
+    """Données du schéma matériel : châssis des baies, inventaire des switchs,
+    câbles constatés (table MAC), salles et liaisons logiques."""
+    p = report["project"]
+    return {
+        "bays": [{"id": b["id"], "name": b["code"], "chassis": b.get("chassis"),
+                  "sub": f"{(b.get('system') or {}).get('model') or 'baie'} · {b['ip']} · vue arrière"} for b in report["bays"]],
+        "switches": [{"id": sw["id"], "name": (sw.get("system") or {}).get("sysname") or sw["id"].upper(),
+                      "sub": f"{(sw.get('system') or {}).get('model') or 'switch'} · {sw['host']} · façade",
+                      "inventory": sw.get("inventory"), "peer_link_ports": (sw.get("mlag") or {}).get("peer_link_ports", []),
+                      "heartbeat": (sw.get("mlag") or {}).get("heartbeat")} for sw in report["switches"]],
+        "links": [{k: l[k] for k in ("switch", "switch_port", "bay", "bay_port", "role", "ip")} for l in report["links"]],
+        "rooms": [{"title": t, "switches": [sw["id"] for sw in sws], "bays": [b["id"] for b in bs]} for t, sws, bs in _rooms(report)],
+        "interlink": (p.get("interlink") or "") if len(report["switches"]) > 2 else None,
+        "replication": {"hypermetro": "HyperMetro", "hyperreplication": "HyperReplication"}.get(p["replication"]),
+        "quorum": p.get("quorum_ip"),
+    }
 
 
 def _liaisons(report):
@@ -278,31 +284,17 @@ def _liaisons(report):
 def hardware_section(report):
     bundle = _views_bundle()
     parts = []
-    for title, switches, bays in _rooms(report):
-        if title:
-            parts.append(f"<h3 class='room'>{_esc(title)}</h3>")
-        for sw in switches:
-            sysi = sw.get("system") or {}
-            name = sysi.get("sysname") or sw["id"].upper()
-            parts.append(f"<div class='hw-item'><div class='hw-title'><b>{_esc(name)}</b> <span class='muted'>"
-                         f"{_esc(sysi.get('model') or 'switch')} · {_esc(sw['host'])} · façade</span></div>"
-                         + (f"<div class='hw' data-hw='switch:{_esc(sw['id'])}'></div>" if sw.get("inventory") else
-                            "<p class='muted'>Vue non disponible (switch non lu).</p>") + "</div>")
-        for b in bays:
-            sysi = b.get("system") or {}
-            parts.append(f"<div class='hw-item'><div class='hw-title'><b>{_esc(b['code'])}</b> <span class='muted'>"
-                         f"{_esc(sysi.get('model') or 'baie')} · {_esc(b['ip'])} · vue arrière</span></div>"
-                         + (f"<div class='hw' data-hw='bay:{_esc(b['id'])}'></div>" if b.get("chassis") else
-                            "<p class='muted'>Vue non disponible (baie non lue).</p>") + "</div>")
+    if bundle is None:
+        parts.append("<div class='warn'>Schéma matériel absent : le bundle <code>frontend/dist/report/report-views.js</code> "
+                     "est introuvable (lancer <code>npm run build</code> dans frontend/).</div>")
+    else:
+        data = json.dumps(hardware_data(report), ensure_ascii=False).replace("</", "<\\/")
+        parts.append("<div id='hw-diagram' class='diagram'><p class='muted'>Schéma matériel : ouvrir ce rapport dans un "
+                     "navigateur avec JavaScript actif.</p></div>"
+                     f"<script type='application/json' id='hw-data'>{data}</script><script>{bundle}</script>")
     liaisons = _liaisons(report)
     if liaisons:
         parts.append("<h3>Liaisons</h3>" + _kv(liaisons))
-    if bundle is None:
-        parts.insert(0, "<div class='warn'>Vues matérielles absentes : le bundle <code>frontend/dist/report/report-views.js</code> "
-                        "est introuvable (lancer <code>npm run build</code> dans frontend/).</div>")
-    else:
-        data = json.dumps(hardware_data(report), ensure_ascii=False).replace("</", "<\\/")
-        parts.append(f"<script type='application/json' id='hw-data'>{data}</script><script>{bundle}</script>")
     return "".join(parts)
 
 
@@ -358,8 +350,8 @@ def render(report):
     ]) + "</section>")
 
     s.append("<section><h2>Vue matérielle</h2>"
-             + ("<p class='muted'>État lu sur les équipements. Liseré coloré d'un port switch : rôle du port Dorado câblé dessus "
-                "(corrélé par la table d'adresses MAC) ; « PL » = peer-link M-LAG.</p>" if report["switches"] else
+             + ("<p class='muted'>État lu sur les équipements ; câbles constatés par la table d'adresses MAC des switchs "
+                "(survoler un câble pour son détail).</p>" if report["switches"] else
                 "<p class='muted'>État lu sur les baies ; réseau de stockage hors périmètre du portail.</p>")
              + hardware_section(report) + "</section>")
     if report["switches"]:
@@ -472,8 +464,7 @@ def render(report):
     dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0}dt{color:var(--muted)}dd{margin:0}
     .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
     th{color:var(--muted);font-weight:600;background:#fafbfc}code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
-    .hw-item{margin:14px 0 18px}.hw-title{margin-bottom:6px}.hw{overflow-x:auto}.hw svg{display:block;width:100%;min-width:760px;height:auto}
-    h3.room{margin-top:22px;padding-top:12px;border-top:1px solid var(--line)}h3.room:first-of-type{margin-top:4px;padding-top:0;border:0}
+    .diagram{overflow-x:auto}.diagram>svg{display:block;width:100%;min-width:900px;height:auto}
     .hw-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-size:12px;color:var(--muted)}
     .hw-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
     .warn{background:#fff8e6;border:1px solid #f1d38a;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px}.warn ul{margin:4px 0 0 18px;padding:0}

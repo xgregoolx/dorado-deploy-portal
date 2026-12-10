@@ -60,9 +60,9 @@ function accessVid(p: SwitchPort): string | null {
  * un `role` est fourni (rôle Dorado du port distant identifié par LLDP), le liseré
  * et un halo reprennent le code couleur Dorado (iSCSI, réplication…). */
 function Cage({
-  x, y, w, h, label, up, vid, peerLink, role, onClick, onHover, selected,
+  name, x, y, w, h, label, up, vid, peerLink, role, onClick, onHover, selected,
 }: {
-  x: number; y: number; w: number; h: number;
+  name: string; x: number; y: number; w: number; h: number;
   label: string; up: boolean; vid: string | null; peerLink: boolean; role?: PortRole | null;
   onClick?: () => void; onHover?: (hovered: boolean) => void; selected?: boolean;
 }) {
@@ -71,6 +71,7 @@ function Cage({
   return (
     <g
       transform={`translate(${x} ${y})`}
+      data-port={name}
       onClick={onClick}
       onPointerEnter={onHover ? () => onHover(true) : undefined}
       onPointerLeave={onHover ? () => onHover(false) : undefined}
@@ -146,6 +147,7 @@ export function SwitchFrontView({
     return (
       <Cage
         key={port.name}
+        name={port.name}
         x={x} y={y} w={w} h={h}
         label={String(idx)}
         up={isUp(port)}
