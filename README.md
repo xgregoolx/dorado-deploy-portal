@@ -7,6 +7,10 @@ de la sortie d'usine jusqu'au rapport d'installation.
 ## Ce que le portail automatise
 
 **Switchs de stockage** (paire Huawei CloudEngine S6730-H, optionnelle) :
+- une paire, ou **une paire par salle** avec deux baies (HyperMetro sur deux
+  salles) : SW1/SW2 avec la 1re baie, SW3/SW4 avec la 2e, chacune en M-LAG,
+  reliées par le **lien inter-salles** (Eth-Trunk M-LAG dos à dos, mêmes ports
+  sur les quatre switchs, en trunk sur tous les VLAN de stockage) ;
 - amorçage jour 0 de chaque switch par le **câble console** : mot de passe,
   compte du portail, IP de management, SSH et NETCONF ;
 - création des **VLAN** de stockage ;

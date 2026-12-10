@@ -20,6 +20,7 @@ from datetime import datetime
 from app import base_config, fc as fc_mod, inspection
 from app.dorado_api import DoradoAPI
 from app.hardware_layout import _service_role_label
+from app.project import SWITCH_PAIRS, active_switches
 from app.switch_api import SwitchAPI
 from app.switches import SwitchRegistry
 
@@ -164,8 +165,10 @@ def collect(project, deployment_state=None):
     bays = [_collect_bay(b, data) for b in project.active_bays(data)]
     switches = []
     if data.get("network") == "huawei":
-        for sw_id, sw in SwitchRegistry(SWITCHES_FILE).load().items():
-            switches.append(_collect_switch(sw_id, sw))
+        active = active_switches(data)
+        for sw_id, sw in sorted(SwitchRegistry(SWITCHES_FILE).load().items()):
+            if sw_id in active:  # SW3/SW4 d'un ancien projet à deux paires : ignorés
+                switches.append(_collect_switch(sw_id, sw))
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "project": {"name": data.get("name") or "", "site": (project.active_bays(data)[0].get("site") or ""),
@@ -173,6 +176,7 @@ def collect(project, deployment_state=None):
                     "protocols": data["common"]["protocols"], "replication_link": data["replication_params"]["link"],
                     "ntp": data["common"]["ntp"], "dns": data["common"]["dns"],
                     "timezone": data["common"].get("timezone") or "",
+                    "interlink": data["network_params"].get("interlink") if len(active_switches(data)) > 2 else "",
                     "networks": {r: {"range": n["range"], "gateway": n["gateway"]} for r, n in data["common"]["networks"].items() if n["range"]}
                     | {f"{r} FT2": {"range": n["ft2"]["range"], "gateway": n["ft2"]["gateway"]}
                        for r, n in data["common"]["networks"].items() if (n.get("ft2") or {}).get("range")}
@@ -262,13 +266,25 @@ def diagram(report):
         parts.insert(0, f'<path d="M{a:.1f},{y1} C{a:.1f},{(y1 + y2) / 2} {b:.1f},{(y1 + y2) / 2} {b:.1f},{y2}" '
                         f'stroke="{color}" class="link"/>')
 
-    if len(switches) == 2 and all(s.get("mlag", {}).get("peer_link_ports") for s in switches):
-        (x1, w1), (x2, _) = sw_pos[switches[0]["id"]], sw_pos[switches[1]["id"]]
+    by_id = {s["id"]: s for s in switches}
+    for first, second in SWITCH_PAIRS:
+        a, b = by_id.get(first), by_id.get(second)
+        if not (a and b and a.get("mlag", {}).get("peer_link_ports") and b.get("mlag", {}).get("peer_link_ports")):
+            continue
+        (x1, w1), (x2, _) = sw_pos[first], sw_pos[second]
         ym = sw_y + box_h / 2 + 18
-        hb = switches[0]["mlag"].get("heartbeat")
+        hb = a["mlag"].get("heartbeat")
         parts.append(f'<line x1="{x1 + w1:.0f}" y1="{ym}" x2="{x2:.0f}" y2="{ym}" class="peer"/>')
         parts.append(f'<text x="{(x1 + w1 + x2) / 2:.0f}" y="{ym - 8}" class="t2" text-anchor="middle">peer-link'
                      f'{" · " + _esc(hb) if hb else ""}</text>')
+    if "sw2" in sw_pos and "sw3" in sw_pos:
+        (x1, w1), (x2, _) = sw_pos["sw2"], sw_pos["sw3"]
+        il = report["project"].get("interlink") or ""
+        ym = sw_y + 22
+        parts.append(f'<line x1="{x1 + w1:.0f}" y1="{ym}" x2="{x2:.0f}" y2="{ym}" class="inter"/>')
+        parts.append(f'<text x="{(x1 + w1 + x2) / 2:.0f}" y="{ym - 8}" class="t2" text-anchor="middle">inter-salles</text>')
+        if il:
+            parts.append(f'<text x="{(x1 + w1 + x2) / 2:.0f}" y="{ym + 16}" class="pl" text-anchor="middle">{_esc(il)}</text>')
     if len(bays) == 2 and report["project"]["replication"] != "none":
         (x1, w1), (x2, _) = bay_pos[bays[0]["id"]], bay_pos[bays[1]["id"]]
         ym = bay_y + box_h / 2 + 22
@@ -318,7 +334,7 @@ def diagram(report):
              ".t1{font:600 15px system-ui,sans-serif;fill:#111}.t2{font:12px system-ui,sans-serif;fill:#555}"
              ".pl{font:10px ui-monospace,monospace;fill:#444}.pin{fill:#333}.link{fill:none;stroke-width:2;opacity:.85}"
              ".fc{stroke:#b23a48;stroke-width:2}.box.fab{fill:#fbf0f2}"
-             ".peer{stroke:#333;stroke-width:3}.rep{stroke:#e07b16;stroke-width:2;stroke-dasharray:6 5}</style>")
+             ".peer{stroke:#333;stroke-width:3}.inter{stroke:#333;stroke-width:3;stroke-dasharray:2 4}.rep{stroke:#e07b16;stroke-width:2;stroke-dasharray:6 5}</style>")
     return f'<svg viewBox="0 0 {W} {H:.0f}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schéma des connexions">{style}{"".join(parts)}</svg>'
 
 

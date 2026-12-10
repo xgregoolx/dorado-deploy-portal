@@ -24,8 +24,8 @@ import subprocess
 
 from app.ip_pool import IPPoolRegistry
 from app.project import (CONTROLLERS, FACTORY_IP, REPLICATION_TYPES, all_networks, bay_network, bay_subnets, declared_ips,
-                         ip_service_roles,
-                         replication_over_ip, uses_fc)
+                         active_switches, ip_service_roles,
+                         replication_over_ip, switch_pairs, uses_fc)
 
 FACTORY_NET = ipaddress.ip_network("192.168.0.0/16")
 SERVICE_ROLES = ("iscsi", "nfs", "cifs")
@@ -209,7 +209,7 @@ def _check_switch_ips(checks, data, pools):
     _check_fixed_mgmt(checks, data, pools, [
         (f"switch.{sw}.ip", sw.upper(), np.get(f"{sw}_ip"), f"{sw}:MEth0/0/0", "switches",
          "posée à la main : amorçage console inutile si le switch répond en NETCONF")
-        for sw in ("sw1", "sw2") if np.get(f"{sw}_ip")])
+        for sw in active_switches(data) if np.get(f"{sw}_ip")])
 
 
 def _check_declared(checks, data, bays, pools):
@@ -219,7 +219,7 @@ def _check_declared(checks, data, bays, pools):
         missing = [f"{b.get('code') or b['id']} contrôleur {c.upper()}" for b in bays for c in ("a", "b")
                    if not b.get(f"mgmt_ip_{c}")]
         if data.get("network") == "huawei":
-            missing += [sw.upper() for sw in ("sw1", "sw2") if not data["network_params"].get(f"{sw}_ip")]
+            missing += [sw.upper() for sw in active_switches(data) if not data["network_params"].get(f"{sw}_ip")]
         if missing:
             _check(checks, "net.management.declared", "error", "IP de management à saisir",
                    f"Réseau en adresses imposées, IP manquante pour : {', '.join(missing)}.", "bays")
@@ -296,10 +296,22 @@ def _check_switches(checks, data):
     else:
         _check(checks, "switch.password", "error", "Mot de passe des switchs manquant",
                "Posé sur la console et sur le compte du portail à l'amorçage.", "switches")
-    ports = [p for p in np.get("peer_link", "").split(",") if p]
-    if len(ports) < 2:
-        _check(checks, "switch.peer_link", "warning", "Peer-link sur un seul port",
-               "Deux ports recommandés pour le lien entre switchs.", "switches")
+    two = len(switch_pairs(data)) > 1
+    for key, field, label in (("peer_link", "peer_link", "Peer-link" + (" salle 1" if two else "")),
+                              ("peer_link2", "peer_link2", "Peer-link salle 2"))[: 2 if two else 1]:
+        ports = [p for p in np.get(field, "").split(",") if p]
+        if len(ports) < 2:
+            _check(checks, f"switch.{key}", "warning", f"{label} sur un seul port",
+                   "Deux ports recommandés pour le lien entre switchs.", "switches")
+    if two:
+        inter = [p for p in np.get("interlink", "").split(",") if p]
+        if not inter:
+            _check(checks, "switch.interlink", "warning", "Lien inter-salles non saisi",
+                   "Deux paires M-LAG : sans les ports du lien inter-salles, le portail ne relie pas les salles "
+                   "(VLAN de stockage et réplication à étendre à la main).", "switches")
+        else:
+            _check(checks, "switch.interlink", "ok", "Lien inter-salles",
+                   f"{', '.join(inter)} sur chaque switch · Eth-Trunk M-LAG dos à dos", "switches")
     vlans = VlanCatalog(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backups", "vlans.json")).list()
     if vlans:
         _check(checks, "switch.vlans", "ok", "VLAN à créer", ", ".join(str(v["vid"]) for v in vlans), "vlans")
@@ -360,12 +372,18 @@ def build_plan(data, bays):
     plan = []
     huawei = data.get("network") == "huawei"
     if huawei:
-        plan.append({"id": "net.sw1", "title": "Réseau : switch 1",
-                     "detail": "Câble console sur le 1er switch : compte, IP de management, SSH/NETCONF, puis VLAN."})
-        plan.append({"id": "net.sw2", "title": "Réseau : switch 2",
-                     "detail": "Câble console sur le 2e switch : même amorçage, puis VLAN."})
-        plan.append({"id": "net.mlag", "title": "Réseau : M-LAG",
-                     "detail": "DFS-group, détection dual-active par le management, peer-link entre les deux switchs."})
+        pairs = switch_pairs(data)
+        for i, (first, second) in enumerate(pairs):
+            room = f" (salle {i + 1})" if len(pairs) > 1 else ""
+            plan.append({"id": f"net.{first}", "title": f"Réseau : switch {first[2:]}{room}",
+                         "detail": f"Câble console sur {first.upper()} : compte, IP de management, SSH/NETCONF, puis VLAN."})
+            plan.append({"id": f"net.{second}", "title": f"Réseau : switch {second[2:]}{room}",
+                         "detail": f"Câble console sur {second.upper()} : même amorçage, puis VLAN."})
+            plan.append({"id": "net.mlag" if i == 0 else "net.mlag2", "title": f"Réseau : M-LAG{room}",
+                         "detail": f"DFS-group, détection dual-active par le management, peer-link entre {first.upper()} et {second.upper()}."})
+        if len(pairs) > 1 and data["network_params"].get("interlink"):
+            plan.append({"id": "net.interlink", "title": "Réseau : lien inter-salles",
+                         "detail": "Eth-Trunk M-LAG dos à dos entre les deux paires, en trunk sur les VLAN de stockage."})
     for bay in bays:
         code = bay.get("code") or bay["id"]
         plan.append({"id": f"{bay['id']}.identify", "title": f"{code} : identification et management",

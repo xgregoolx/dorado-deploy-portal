@@ -29,7 +29,8 @@ from app import base_config, fc as fc_mod, hosts as hosts_mod, hypermetro, inspe
 from app.bays import BayRegistry
 from app.dorado_api import DoradoAPI, DoradoAPIError
 from app.ip_pool import IPPoolError, IPPoolRegistry
-from app.project import FACTORY_IP, bay_network, bay_subnets, ip_service_roles, replication_over_ip, subnet_for_ip
+from app.project import (FACTORY_IP, active_switches, bay_network, bay_subnets, ip_service_roles, pair_index,
+                         replication_over_ip, subnet_for_ip, switch_pairs)
 from app.quorum_host import QuorumHostError
 from app.switch_api import SwitchAPI, SwitchAPIError
 from app.switch_console import ConsoleError, SwitchConsole, serial_devices
@@ -40,8 +41,12 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE_FILE = os.path.join(PROJECT_ROOT, "backups", "deploy", "state.json")
 SWITCHES_FILE = os.path.join(PROJECT_ROOT, "backups", "switches.json")
 VLANS_FILE = os.path.join(PROJECT_ROOT, "backups", "vlans.json")
-MLAG_PRIORITY = {"sw1": 150, "sw2": 120}  # sw1 maître (valeurs validées en lab)
+MLAG_PRIORITY = {"sw1": 150, "sw2": 120, "sw3": 150, "sw4": 120}  # 1er de chaque paire maître (validé en lab)
 PEER_LINK_TRUNK = 0
+# Lien inter-salles (deux paires M-LAG dos à dos) : Eth-Trunk et identifiant
+# M-LAG identiques sur les quatre switchs.
+INTERLINK_TRUNK = 10
+INTERLINK_MLAG_ID = 10
 HELPER = [sys.executable, os.path.join(PROJECT_ROOT, "app", "net_helper.py")]
 SUDOERS_LINE = f"{os.environ.get('USER', '<utilisateur>')} ALL=(root) NOPASSWD: {HELPER[0]} {HELPER[1]} *"
 SERVICE_ROLES = ("iscsi", "nfs", "cifs", "nfs+cifs")
@@ -254,7 +259,11 @@ class Deployment:
     def _handler(self, step):
         sid = step["id"]
         if sid == "net.mlag":
-            return lambda: self.step_mlag(step)
+            return lambda: self.step_mlag(step, ("sw1", "sw2"))
+        if sid == "net.mlag2":
+            return lambda: self.step_mlag(step, ("sw3", "sw4"))
+        if sid == "net.interlink":
+            return lambda: self.step_interlink(step)
         if sid == "net.ports":
             return lambda: self.step_port_vlans(step)
         if sid.startswith("net."):
@@ -292,7 +301,7 @@ class Deployment:
         wanted = [(b[f"mgmt_ip_{c}"], f"{b['id']}:ctrl{c.upper()}/MGMT") for b in self.project.active_bays(data)
                   for c in ("a", "b", "c", "d") if b.get(f"mgmt_ip_{c}")]
         if data.get("network") == "huawei":
-            wanted += [(data["network_params"][f"{sw}_ip"], f"{sw}:MEth0/0/0") for sw in ("sw1", "sw2")
+            wanted += [(data["network_params"][f"{sw}_ip"], f"{sw}:MEth0/0/0") for sw in active_switches(data)
                        if data["network_params"].get(f"{sw}_ip")]
         addresses = set(pools.addresses("management"))
         for ip, owner in wanted:
@@ -314,7 +323,10 @@ class Deployment:
             ip = _reserve_fixed(pools, fixed, owner, sw_id.upper(), "switch (IP saisie dans le projet)")
         else:
             ip = mine[0]["ip"] if mine else _auto_ip(pools, "management", owner, "switch (déploiement)")
-        site = "".join(c for c in (self.project.active_bays(self._data())[0].get("site") or "") if c.isalnum() or c in "-_")
+        # Nom du switch : site de la baie de sa salle (paire 1 -> baie 1, paire 2 -> baie 2).
+        bays = self.project.active_bays(self._data())
+        bay = bays[min(pair_index(sw_id), len(bays) - 1)]
+        site = "".join(c for c in (bay.get("site") or "") if c.isalnum() or c in "-_")
         return ip, mask, (f"{site}_" if site else "") + sw_id.upper()
 
     def _register_switch(self, sw_id, ip):
@@ -341,13 +353,14 @@ class Deployment:
     def step_switch(self, step, sw_id):
         np = self._data()["network_params"]
         ip, mask, sysname = self._switch_target(sw_id)
-        n = "1er" if sw_id == "sw1" else "2e"
+        two = len(switch_pairs(self._data())) > 1
+        n = ("1er" if sw_id in ("sw1", "sw3") else "2e") + (f" switch de la salle {pair_index(sw_id) + 1}" if two else " switch")
         info = self._netconf_ok(ip, np["user"], np["password"])
         if info:
             self.log(step, f"{sw_id.upper()} déjà joignable en NETCONF sur {ip} : amorçage console inutile")
         else:
             if step["id"] not in self.confirmed:
-                raise Gate(f"Brancher le câble console sur le {n} switch (port CONSOLE, adaptateur USB-série du poste) "
+                raise Gate(f"Brancher le câble console sur le {n} ({sw_id.upper()}, port CONSOLE, adaptateur USB-série du poste) "
                            "et son port de management MEth0/0/0 sur le réseau de management, puis cliquer sur Continuer.")
             devices = serial_devices()
             if not devices:
@@ -359,7 +372,7 @@ class Deployment:
                 seen = self._ctx().setdefault("switch_esn", {})
                 other = next((k for k, v in seen.items() if k != sw_id and v and v == esn), None)
                 if other:
-                    raise Gate(f"La console est toujours sur {other.upper()} (ESN {esn}) : la brancher sur le {n} switch, "
+                    raise Gate(f"La console est toujours sur {other.upper()} (ESN {esn}) : la brancher sur le {n} ({sw_id.upper()}), "
                                "puis Continuer.")
                 seen[sw_id] = esn
                 con.bootstrap(sysname, np["user"], np["password"], ip, mask)
@@ -385,11 +398,12 @@ class Deployment:
         model = (info or {}).get("model") or ""
         return f"{sysname} {model} · {ip} · " + (f"VLAN {', '.join(created)} créés" if created else f"{len(vlans)} VLAN présents")
 
-    def step_mlag(self, step):
+    def step_mlag(self, step, pair):
         np = self._data()["network_params"]
-        ports = [p for p in np["peer_link"].split(",") if p]
-        ips = {sw: SwitchRegistry(SWITCHES_FILE).get(sw)["host"] for sw in ("sw1", "sw2")}
-        for sw, other in (("sw1", "sw2"), ("sw2", "sw1")):
+        first, second = pair
+        ports = [p for p in np["peer_link2" if first == "sw3" else "peer_link"].split(",") if p]
+        ips = {sw: SwitchRegistry(SWITCHES_FILE).get(sw)["host"] for sw in pair}
+        for sw, other in ((first, second), (second, first)):
             with self._switch_api(sw) as api:
                 state = api.get_mlag()
                 has_group = any(g.get("group_id") == "1" for g in state["dfs_groups"])
@@ -406,14 +420,64 @@ class Deployment:
         # Le cœur M-LAG met jusqu'à ~1 min à s'appairer.
         out = ""
         for _ in range(18):
-            with self._switch_api("sw1") as api:
+            with self._switch_api(first) as api:
                 out = api.cli(["display dfs-group 1 m-lag"], enter_system_view=False)
             if "Heart beat state" in out and "OK" in out.split("Heart beat state", 1)[1][:40]:
-                return "M-LAG opérationnel (heartbeat OK, SW1 maître)"
+                return f"M-LAG {first.upper()}/{second.upper()} opérationnel (heartbeat OK, {first.upper()} maître)"
             self._sleep(10)
         tail = " ".join(l.strip() for l in out.splitlines() if "state" in l.lower())[:300]
         raise StepFailed(f"M-LAG configuré mais pas appairé ({tail or 'pas de réponse'}) : vérifier les câbles du "
                          "peer-link et les firmwares (identiques sur les deux switchs), puis Réessayer")
+
+    def project_vlans(self):
+        """VLAN de stockage du projet : catalogue + VLAN des réseaux de chaque baie
+        (service, réplication, 2e sous-réseau)."""
+        data = self._data()
+        roles = ip_service_roles(data) + (["replication"] if replication_over_ip(data) else [])
+        vids = {int(v["vid"]) for v in VlanCatalog(VLANS_FILE).list()}
+        for b in self.project.active_bays(data):
+            for r in roles:
+                vids |= {int(s["vlan"]) for s in bay_subnets(data, b, r) if s.get("vlan")}
+        return sorted(vids)
+
+    def step_interlink(self, step):
+        """Lien inter-salles : Eth-Trunk M-LAG dos à dos entre les deux paires,
+        en trunk sur tous les VLAN de stockage (hosts et réplication des deux
+        salles). Même Eth-Trunk et même identifiant M-LAG sur les quatre switchs."""
+        np = self._data()["network_params"]
+        ports = [p for p in np["interlink"].split(",") if p]
+        if not ports:
+            raise StepFailed("Ports du lien inter-salles non saisis (section Switchs du projet)")
+        vids = self.project_vlans()
+        if not vids:
+            raise StepFailed("Aucun VLAN de stockage déclaré : rien à faire passer entre les salles")
+        trunk = f"Eth-Trunk{INTERLINK_TRUNK}"
+        for sw in active_switches(self._data()):
+            with self._switch_api(sw) as api:
+                present = {str(v.get("id")) for v in api.get_vlans()}
+                for vid in vids:
+                    if str(vid) not in present:
+                        api.create_vlan(vid, None)
+                        self.log(step, f"{sw.upper()} : VLAN {vid} créé")
+                exists = any(t["name"] == trunk for t in api.get_mlag()["eth_trunks"])
+                if not exists:
+                    self.log(step, f"{sw.upper()} : {trunk} (M-LAG {INTERLINK_MLAG_ID}) sur {', '.join(ports)}")
+                    api.create_mlag_member(INTERLINK_TRUNK, INTERLINK_MLAG_ID, ports)
+                api.set_trunk_vlans(INTERLINK_TRUNK, vids)
+                self.log(step, f"{sw.upper()} : {trunk} en trunk, VLAN {', '.join(map(str, vids))}")
+        # LACP : le trunk ne monte qu'une fois les deux salles configurées et câblées.
+        down = []
+        for _ in range(12):
+            down = []
+            for sw in active_switches(self._data()):
+                with self._switch_api(sw) as api:
+                    if api.eth_trunk_up_ports(INTERLINK_TRUNK) == 0:
+                        down.append(sw.upper())
+            if not down:
+                return f"lien inter-salles {trunk} actif sur les quatre switchs · VLAN {', '.join(map(str, vids))}"
+            self._sleep(10)
+        raise StepFailed(f"{trunk} configuré mais sans port actif sur {', '.join(down)} : vérifier le câblage "
+                         f"inter-salles ({', '.join(ports)} sur chaque switch) et les optiques, puis Réessayer")
 
     # -- réseau : VLAN des ports Dorado ----------------------------------
     def port_vlan_plan(self):

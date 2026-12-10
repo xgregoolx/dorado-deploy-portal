@@ -514,6 +514,18 @@ class SwitchAPI:
         lines.append("quit")
         self.cli(lines)
 
+    def set_trunk_vlans(self, trunk_id, vlan_ids):
+        """Eth-Trunk en trunk L2, VLAN autorisés ajoutés (jamais retirés)."""
+        vids = " ".join(str(int(v)) for v in vlan_ids)
+        self.cli([f"interface Eth-Trunk {int(trunk_id)}", "port link-type trunk",
+                  f"port trunk allow-pass vlan {vids}", "quit"])
+
+    def eth_trunk_up_ports(self, trunk_id):
+        """Nombre de ports membres actifs (`display eth-trunk`), None si illisible."""
+        out = self.cli([f"display eth-trunk {int(trunk_id)}"], enter_system_view=False)
+        m = re.search(r"Number Of Up Ports? In Trunk\s*:\s*(\d+)", out, re.I)
+        return int(m.group(1)) if m else None
+
     def delete_eth_trunk(self, trunk_id, member_ports=None):
         """Supprime un Eth-Trunk. Les ports membres doivent d'abord être retirés
         (sinon « the trunk has member interfaces ») ; on les détecte au besoin."""

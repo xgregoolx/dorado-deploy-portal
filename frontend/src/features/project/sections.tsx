@@ -579,35 +579,70 @@ export function ReplicationSection({ draft, update }: SectionProps) {
   );
 }
 
-/** Switchs Huawei : compte créé à l'amorçage console et ports du peer-link M-LAG. */
+/** Switchs Huawei : compte créé à l'amorçage console, paire M-LAG de chaque salle
+ *  (deux paires avec deux baies) et lien inter-salles. */
 export function SwitchesSection({ draft, update, hasPassword }: SectionProps & { hasPassword: boolean }) {
   const t = useT();
   const s = t.project.switches;
-  const set = (field: "user" | "password" | "peer_link" | "sw1_ip" | "sw2_ip") => (e: React.ChangeEvent<HTMLInputElement>) =>
-    update((d) => void (d.network_params[field] = e.target.value));
+  type Text = "user" | "password" | "peer_link" | "peer_link2" | "interlink" | "sw1_ip" | "sw2_ip" | "sw3_ip" | "sw4_ip";
+  const set = (field: Text) => (e: React.ChangeEvent<HTMLInputElement>) => update((d) => void (d.network_params[field] = e.target.value));
+  const two = draft.bay_count > 1 && draft.network_params.two_pairs;
+  const ipPlaceholder = draft.common.networks.management.mode === "fixed" ? t.project.bays.mgmtRequired : s.ipAuto;
+  const room = (i: number) => {
+    const bay = draft.bays[i];
+    const where = [bay?.code, bay?.site].filter(Boolean).join(" · ");
+    return fmt(s.room, { n: i + 1 }) + (where ? ` (${where})` : "");
+  };
+  const pair = (i: number) => {
+    const [a, b] = i === 0 ? (["sw1_ip", "sw2_ip"] as const) : (["sw3_ip", "sw4_ip"] as const);
+    const peer = i === 0 ? "peer_link" : "peer_link2";
+    return (
+      <fieldset key={i} className="grid gap-4 rounded-lg border p-3 md:grid-cols-3">
+        {two && <legend className="px-1 text-[13px] font-medium text-muted-foreground">{room(i)}</legend>}
+        <Field label={s.peerLink} hint={s.peerLinkHint} value={draft.network_params[peer]} onChange={set(peer)} mono />
+        <Field label={fmt(s.swIp, { sw: `SW${i * 2 + 1}` })} hint={s.ipHint} placeholder={ipPlaceholder} inputMode="decimal"
+          value={draft.network_params[a]} onChange={set(a)} mono />
+        <Field label={fmt(s.swIp, { sw: `SW${i * 2 + 2}` })} hint={s.ipHint} placeholder={ipPlaceholder} inputMode="decimal"
+          value={draft.network_params[b]} onChange={set(b)} mono />
+      </fieldset>
+    );
+  };
   return (
     <Section id="switches" title={s.title} description={s.hint} delay={0.1}>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Field label={s.user} hint={s.userHint} value={draft.network_params.user} onChange={set("user")} autoComplete="off" />
-        <Field
-          label={
-            <span className="flex items-center gap-1">
-              <KeyRound className="size-3" />
-              {s.password}
-            </span>
-          }
-          hint={s.passwordHint}
-          type="password"
-          autoComplete="new-password"
-          placeholder={hasPassword ? t.project.bays.passwordKept : t.project.bays.passwordRequired}
-          value={draft.network_params.password}
-          onChange={set("password")}
-        />
-        <Field label={s.peerLink} hint={s.peerLinkHint} value={draft.network_params.peer_link} onChange={set("peer_link")} mono />
-        <Field label={s.sw1Ip} hint={s.ipHint} placeholder={draft.common.networks.management.mode === "fixed" ? t.project.bays.mgmtRequired : s.ipAuto} inputMode="decimal"
-          value={draft.network_params.sw1_ip} onChange={set("sw1_ip")} mono />
-        <Field label={s.sw2Ip} hint={s.ipHint} placeholder={draft.common.networks.management.mode === "fixed" ? t.project.bays.mgmtRequired : s.ipAuto} inputMode="decimal"
-          value={draft.network_params.sw2_ip} onChange={set("sw2_ip")} mono />
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field label={s.user} hint={s.userHint} value={draft.network_params.user} onChange={set("user")} autoComplete="off" />
+          <Field
+            label={
+              <span className="flex items-center gap-1">
+                <KeyRound className="size-3" />
+                {s.password}
+              </span>
+            }
+            hint={s.passwordHint}
+            type="password"
+            autoComplete="new-password"
+            placeholder={hasPassword ? t.project.bays.passwordKept : t.project.bays.passwordRequired}
+            value={draft.network_params.password}
+            onChange={set("password")}
+          />
+          {draft.bay_count > 1 && (
+            <div className="flex flex-col gap-1.5">
+              <label className="flex cursor-pointer items-center gap-2 pt-6 text-[13px]">
+                <Checkbox checked={draft.network_params.two_pairs} onCheckedChange={(v) => update((d) => void (d.network_params.two_pairs = v === true))} />
+                {s.twoPairs}
+              </label>
+              <p className="text-xs text-muted-foreground">{s.twoPairsHint}</p>
+            </div>
+          )}
+        </div>
+        {pair(0)}
+        {two && pair(1)}
+        {two && (
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field label={s.interlink} hint={s.interlinkHint} value={draft.network_params.interlink} onChange={set("interlink")} mono placeholder="100GE1/0/3,100GE1/0/4" />
+          </div>
+        )}
       </div>
     </Section>
   );

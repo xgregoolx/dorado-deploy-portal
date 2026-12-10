@@ -124,12 +124,25 @@ export interface ReplicationParams {
   link: ReplicationLink;
 }
 
+/** Switchs Huawei : paire 1 (SW1/SW2, salle 1), paire 2 optionnelle (SW3/SW4, salle 2). */
+export interface SwitchParams {
+  user: string;
+  peer_link: string;
+  sw1_ip: string;
+  sw2_ip: string;
+  two_pairs: boolean;
+  peer_link2: string;
+  sw3_ip: string;
+  sw4_ip: string;
+  interlink: string;
+}
+
 export interface Project {
   name: string;
   bay_count: 1 | 2;
   replication: ReplicationType;
   network: NetworkVendor;
-  network_params: { user: string; peer_link: string; sw1_ip: string; sw2_ip: string; has_password: boolean };
+  network_params: SwitchParams & { has_password: boolean };
   common: {
     ntp: string[];
     dns: string[];
@@ -152,7 +165,7 @@ export interface ProjectInput {
   bay_count: number;
   replication: ReplicationType;
   network: NetworkVendor;
-  network_params: { user: string; password: string; peer_link: string; sw1_ip: string; sw2_ip: string };
+  network_params: SwitchParams & { password: string };
   common: {
     ntp: string[];
     dns: string[];

@@ -72,6 +72,11 @@ export function draftFromProject(p: Project): Draft {
       peer_link: p.network_params.peer_link,
       sw1_ip: p.network_params.sw1_ip ?? "",
       sw2_ip: p.network_params.sw2_ip ?? "",
+      two_pairs: Boolean(p.network_params.two_pairs),
+      peer_link2: p.network_params.peer_link2 ?? "",
+      sw3_ip: p.network_params.sw3_ip ?? "",
+      sw4_ip: p.network_params.sw4_ip ?? "",
+      interlink: p.network_params.interlink ?? "",
     },
     common: {
       ntp: pad(p.common.ntp, 2),
@@ -108,6 +113,11 @@ export function toInput(d: Draft): ProjectInput {
       peer_link: d.network_params.peer_link.trim(),
       sw1_ip: d.network_params.sw1_ip.trim(),
       sw2_ip: d.network_params.sw2_ip.trim(),
+      two_pairs: d.bay_count > 1 && d.network_params.two_pairs,
+      peer_link2: d.network_params.peer_link2.trim(),
+      sw3_ip: d.network_params.sw3_ip.trim(),
+      sw4_ip: d.network_params.sw4_ip.trim(),
+      interlink: d.network_params.interlink.trim(),
     },
     common: {
       ...d.common,

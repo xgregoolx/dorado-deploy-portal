@@ -40,10 +40,18 @@ NETWORK_VENDORS = ("huawei", "other")
 DEFAULT_NETWORK = "huawei"
 # Switchs Huawei (déroulé guidé, cf app/deploy.py) : compte créé à l'amorçage
 # console (nom >= 6 caractères), ports du peer-link M-LAG (DAC inter-switch).
-# sw1_ip / sw2_ip : IP de management (MEth0/0/0) posée à la main sur le switch.
+# sw1_ip..sw4_ip : IP de management (MEth0/0/0) posée à la main sur le switch.
 # Vide : le déroulé en prend une dans la plage de management.
-NETWORK_DEFAULTS = {"user": "portal", "password": "", "peer_link": "40GE1/0/1,40GE1/0/2", "sw1_ip": "", "sw2_ip": ""}
-SWITCH_IDS = ("sw1", "sw2")
+# Deux baies dans deux salles (HyperMetro) : `two_pairs` ajoute une 2e paire
+# M-LAG (SW3/SW4, salle de la 2e baie, peer-link `peer_link2`), reliée à la
+# 1re par le lien inter-salles `interlink` (mêmes ports sur les quatre switchs,
+# Eth-Trunk M-LAG dos à dos qui transporte les VLAN de stockage).
+NETWORK_DEFAULTS = {"user": "portal", "password": "", "peer_link": "40GE1/0/1,40GE1/0/2", "sw1_ip": "", "sw2_ip": "",
+                    "two_pairs": False, "peer_link2": "40GE1/0/1,40GE1/0/2", "sw3_ip": "", "sw4_ip": "",
+                    "interlink": ""}
+SWITCH_IDS = ("sw1", "sw2", "sw3", "sw4")
+SWITCH_PAIRS = (("sw1", "sw2"), ("sw3", "sw4"))
+_SWITCH_PORT_RE = re.compile(r"^\d*GE\d+/\d+/\d+$")
 NETWORK_ROLES = ["management", "iscsi", "nfs", "cifs", "replication"]
 # Protocoles d'accès des hosts. FC : pas de LIF ni de réseau IP de service,
 # les initiateurs sont des WWPN et le zoning est fait par l'équipe SAN.
@@ -103,6 +111,23 @@ QUORUM_SECRETS = ("quorum_ssh_password", "quorum_ssh_key")
 
 class ProjectError(ValueError):
     pass
+
+
+def switch_pairs(data):
+    """Paires M-LAG du projet : [(sw1, sw2)], plus (sw3, sw4) avec deux baies
+    en deux salles. La paire i dessert la baie i."""
+    np = data.get("network_params") or {}
+    two = bool(np.get("two_pairs")) and data.get("bay_count", 1) >= 2
+    return list(SWITCH_PAIRS[: 2 if two else 1])
+
+
+def active_switches(data):
+    return [sw for pair in switch_pairs(data) for sw in pair]
+
+
+def pair_index(sw_id):
+    """0 pour SW1/SW2 (salle 1), 1 pour SW3/SW4 (salle 2)."""
+    return next(i for i, pair in enumerate(SWITCH_PAIRS) if sw_id in pair)
 
 
 def ip_service_roles(data):
@@ -521,6 +546,18 @@ class Project:
             src, np = body["network_params"], data["network_params"]
             np["user"] = str(src.get("user") or np["user"]).strip()
             np["peer_link"] = ",".join(p.strip() for p in str(src.get("peer_link") or np["peer_link"]).split(",") if p.strip())
+            np["peer_link2"] = ",".join(p.strip() for p in str(src.get("peer_link2") or np["peer_link2"]).split(",") if p.strip())
+            if "interlink" in src:
+                np["interlink"] = ",".join(p.strip() for p in str(src.get("interlink") or "").split(",") if p.strip())
+            if "two_pairs" in src:
+                np["two_pairs"] = bool(src.get("two_pairs"))
+            for field, label in (("peer_link", "peer-link salle 1"), ("peer_link2", "peer-link salle 2"),
+                                 ("interlink", "lien inter-salles")):
+                bad = [x for x in np[field].split(",") if x and not _SWITCH_PORT_RE.match(x)]
+                if bad:
+                    raise ProjectError(f"Ports du {label} invalides : {', '.join(bad)} (ex. 40GE1/0/1)")
+            if set(np["interlink"].split(",")) & set(np["peer_link"].split(",") + np["peer_link2"].split(",")) - {""}:
+                raise ProjectError("Lien inter-salles : un port est déjà dans un peer-link")
             if src.get("password"):
                 np["password"] = _check_switch_password(src["password"])
             for sw in SWITCH_IDS:
@@ -534,6 +571,8 @@ class Project:
                     np[f"{sw}_ip"] = value
             if np["sw1_ip"] and np["sw1_ip"] == np["sw2_ip"]:
                 raise ProjectError("Les deux switchs ont la même IP de management")
+        if data["network_params"].get("two_pairs") and data["bay_count"] < 2:
+            data["network_params"]["two_pairs"] = False  # une seule baie : une seule salle
         if data["network"] == "huawei" and len(data["network_params"]["user"]) < 6:
             raise ProjectError("Compte des switchs : 6 caractères minimum (« admin » est refusé par le switch)")
 
@@ -649,7 +688,7 @@ class Project:
         fixed += [(f"{b['code']} {role} contrôleur {c}", ip) for b in data["bays"][: data["bay_count"]]
                   for role in BAY_NETWORK_ROLES for c in CONTROLLERS for ip in b["fixed_ips"][role][c]]
         if data["network"] == "huawei":
-            fixed += [(sw.upper(), data["network_params"][f"{sw}_ip"]) for sw in SWITCH_IDS if data["network_params"].get(f"{sw}_ip")]
+            fixed += [(sw.upper(), data["network_params"][f"{sw}_ip"]) for sw in active_switches(data) if data["network_params"].get(f"{sw}_ip")]
         seen = {}
         for label, ip in fixed:
             if ip in seen:

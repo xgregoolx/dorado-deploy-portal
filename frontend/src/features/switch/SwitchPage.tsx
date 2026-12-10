@@ -14,6 +14,8 @@ import { MlagPanel } from "./MlagPanel";
 import { type BayRef, buildPortLinks } from "./portLinks";
 import { SwitchFrontView } from "./SwitchFrontView";
 import { SwitchPortDetail } from "./SwitchPortDetail";
+import { useT } from "@/i18n";
+import { fmt } from "@/lib/utils";
 
 /** Panneau d'un switch : en-tête système, façade fidèle (VID par port, peer-link,
  * détail au survol), sélection de ports et assignation à un VLAN du catalogue. */
@@ -204,12 +206,20 @@ function SwitchPanel({ switchId, title, mlagRole }: { switchId: string; title?: 
   );
 }
 
-/** Onglet Switchs : un panneau par switch du registre (SW1, SW2…). Avec un
- * `switchId` (route /switch/:id) on n'affiche que celui-là. */
+/** Paire M-LAG d'un switch : 0 pour SW1/SW2 (salle 1), 1 pour SW3/SW4 (salle 2). */
+const pairOf = (id: string) => (id === "sw3" || id === "sw4" ? 1 : 0);
+
+/** Onglet Switchs : un panneau par switch du registre (SW1, SW2…), groupés par
+ * salle quand le projet a deux paires. Avec un `switchId` (route /switch/:id) on
+ * n'affiche que celui-là. */
 export function SwitchPage({ switchId }: { switchId?: string }) {
+  const t = useT();
   const { data: switches, isLoading, error } = useSwitches();
-  // Rôle M-LAG comparé sur tout le registre (même quand un seul panneau est affiché).
-  const roles = useMlagRoles(switches?.map((sw) => sw.id) ?? []);
+  // Rôle M-LAG comparé dans chaque paire (même quand un seul panneau est affiché).
+  const ids = switches?.map((sw) => sw.id) ?? [];
+  const roles0 = useMlagRoles(ids.filter((id) => pairOf(id) === 0));
+  const roles1 = useMlagRoles(ids.filter((id) => pairOf(id) === 1));
+  const roles: Record<string, MlagRole> = { ...roles0, ...roles1 };
 
   if (switchId) return <SwitchPanel switchId={switchId} mlagRole={roles[switchId] ?? null} />;
 
@@ -225,10 +235,16 @@ export function SwitchPage({ switchId }: { switchId?: string }) {
     return <p className="text-sm text-muted-foreground">Aucun switch enregistré.</p>;
   }
 
+  const groups = [0, 1].map((i) => switches.filter((sw) => pairOf(sw.id) === i)).filter((g) => g.length);
   return (
     <div className="flex flex-col gap-10">
-      {switches.map((sw) => (
-        <SwitchPanel key={sw.id} switchId={sw.id} title={sw.label} mlagRole={roles[sw.id] ?? null} />
+      {groups.map((group, i) => (
+        <div key={i} className="flex flex-col gap-10">
+          {groups.length > 1 && <h2 className="text-base font-semibold">{fmt(t.project.switches.room, { n: pairOf(group[0]!.id) + 1 })}</h2>}
+          {group.map((sw) => (
+            <SwitchPanel key={sw.id} switchId={sw.id} title={sw.label} mlagRole={roles[sw.id] ?? null} />
+          ))}
+        </div>
       ))}
     </div>
   );
