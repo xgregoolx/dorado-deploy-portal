@@ -19,7 +19,8 @@ from datetime import datetime
 
 from app import base_config, fc as fc_mod, inspection
 from app.dorado_api import DoradoAPI
-from app.hardware_layout import _service_role_label
+from app.hardware_images import detect_model
+from app.hardware_layout import _service_role_label, build_chassis
 from app.project import SWITCH_PAIRS, active_switches
 from app.switch_api import SwitchAPI
 from app.switches import SwitchRegistry
@@ -27,6 +28,9 @@ from app.switches import SwitchRegistry
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORT_DIR = os.path.join(PROJECT_ROOT, "backups", "reports")
 SWITCHES_FILE = os.path.join(PROJECT_ROOT, "backups", "switches.json")
+# Vues matérielles (mêmes composants que les pages Stockage et Réseau), construites
+# par `npm run build` (frontend/vite.report.config.ts) et inlinées dans le rapport.
+VIEWS_BUNDLE = os.path.join(PROJECT_ROOT, "frontend", "dist", "report", "report-views.js")
 
 ROLE_LABEL = {"iscsi": "iSCSI", "nfs": "NFS", "cifs": "CIFS", "nfs+cifs": "NFS + CIFS", "replication": "Réplication",
               "management": "Management", "maintenance": "Maintenance", "service": "Service", "fc": "FC"}
@@ -91,6 +95,9 @@ def _collect_bay(bay, data):
                          "role": (roles.get(p.get("LOCATION")) or {}).get("role"),
                          "ip": (roles.get(p.get("LOCATION")) or {}).get("ip")} for p in ports]
         out["fc_ports"] = _safe(lambda: fc_mod.ports(api), err, "ports FC") or []
+        out["chassis"] = _safe(lambda: build_chassis(
+            s, api.get_controllers(), api.get_intf_modules(), api.get_backup_powers(), api.get_power_supplies(),
+            ports, api.get_fc_ports(), lifs, model_key=detect_model(s.get("productModeString"))), err, "vue matérielle")
         out["hosts"] = [{"name": h.get("NAME"), "os": h.get("OPERATIONSYSTEM"), "id": h.get("ID")}
                         for h in (_safe(api.get_hosts, err, "hosts") or [])] if hasattr(api, "get_hosts") else []
         if data["replication"] != "none":
@@ -122,6 +129,7 @@ def _collect_switch(sw_id, sw):
             err = out["errors"]
             info = _safe(api.get_system_info, err, "système") or {}
             out["system"] = {k: info.get(k) for k in ("sysname", "model", "software_version", "esn", "hostname") if info.get(k)}
+            out["inventory"] = _safe(api.inventory, err, "vue matérielle")
             out["vlans"] = [{"id": v.get("id"), "name": v.get("name") or v.get("description")} for v in (_safe(api.get_vlans, err, "VLAN") or [])]
             mlag = _safe(api.get_mlag, err, "M-LAG") or {}
             out["mlag"] = {"groups": mlag.get("dfs_groups", []), "peer_link_ports": mlag.get("peer_link_ports", [])}
@@ -200,142 +208,102 @@ def collect(project, deployment_state=None):
 
 
 # ----------------------------------------------------------------------
-# Schéma des connexions (SVG)
+# Vues matérielles
 # ----------------------------------------------------------------------
 def _esc(v):
     return html.escape(str(v if v is not None else "–"))
 
 
-def diagram(report):
-    bays, switches, links = report["bays"], report["switches"], report["links"]
-    W, M = 1120, 30
-    box_h = 92
-    sw_y, bay_y = 40, 330 if switches else 60
-    H = bay_y + box_h + 70
+def _views_bundle():
+    try:
+        with open(VIEWS_BUNDLE, encoding="utf-8") as f:
+            return f.read().replace("</script", "<\\/script")
+    except OSError:
+        return None
+
+
+def hardware_data(report):
+    """Données des vues matérielles : châssis des baies, inventaire des switchs et,
+    par port switch, le rôle du port Dorado câblé dessus (table MAC)."""
+    links = {}
+    for l in report["links"]:
+        links.setdefault(l["switch"], {})[l["switch_port"]] = {"role": l["role"], "remote": f"{l['bay_code']} {l['bay_port']}"}
+    return {
+        "bays": [{"id": b["id"], "chassis": b["chassis"]} for b in report["bays"] if b.get("chassis")],
+        "switches": [{"id": sw["id"], "inventory": sw["inventory"], "peer_link_ports": (sw.get("mlag") or {}).get("peer_link_ports", []),
+                      "links": links.get(sw["id"], {})} for sw in report["switches"] if sw.get("inventory")],
+    }
+
+
+def _rooms(report):
+    """Équipements groupés par salle : avec deux paires de switchs, SW1/SW2 + 1re baie
+    en salle 1 et SW3/SW4 + 2e baie en salle 2 ; sinon un seul groupe."""
+    bays, switches = report["bays"], report["switches"]
+    if not any(sw["id"] in SWITCH_PAIRS[1] for sw in switches):
+        return [(None, switches, bays)]
+    out = []
+    for i, pair in enumerate(SWITCH_PAIRS):
+        room_bays = bays[i:i + 1]
+        site = room_bays[0].get("site") if room_bays else None
+        out.append((f"Salle {i + 1}" + (f" · {site}" if site else ""), [sw for sw in switches if sw["id"] in pair], room_bays))
+    return out
+
+
+def _liaisons(report):
+    p, rows = report["project"], []
+    by_id = {sw["id"]: sw for sw in report["switches"]}
+    for i, pair in enumerate(SWITCH_PAIRS):
+        a, b = (by_id.get(x) for x in pair)
+        if not (a and b):
+            continue
+        ml = a.get("mlag") or {}
+        ports = ", ".join(ml.get("peer_link_ports", []))
+        names = " ↔ ".join((x.get("system") or {}).get("sysname") or x["id"].upper() for x in (a, b))
+        rows.append((f"Peer-link M-LAG {names}", (f"<code>{_esc(ports)}</code>" if ports else "non configuré")
+                     + (f" · heartbeat <b>{_esc(ml['heartbeat'])}</b>" if ml.get("heartbeat") else "")))
+    if len(report["switches"]) > 2:
+        rows.append(("Lien inter-salles", f"<code>{_esc(p['interlink'])}</code> · Eth-Trunk 10 (M-LAG)" if p.get("interlink") else "non déclaré"))
+    if len(report["bays"]) == 2 and p["replication"] != "none":
+        label = "HyperMetro" if p["replication"] == "hypermetro" else "HyperReplication"
+        codes = " ↔ ".join(b["code"] for b in report["bays"])
+        rows.append((f"{label} {codes}", f"lien {_esc((p.get('replication_link') or 'ip').upper())}"
+                     + (f" · quorum <code>{_esc(p['quorum_ip'])}</code>" if p.get("quorum_ip") else "")))
+    for b in report["bays"]:
+        ups = [f["location"].replace("CTE0.", "") for f in b.get("fc_ports") or [] if f["up"]]
+        if ups:
+            rows.append((f"Fabric SAN FC {b['code']}", f"{len(ups)} port(s) up : <code>{_esc(', '.join(ups))}</code> (zoning client)"))
+    return rows
+
+
+def hardware_section(report):
+    bundle = _views_bundle()
     parts = []
-
-    def boxes(items, y, kind):
-        n = max(len(items), 1)
-        gap = 120
-        w = (W - 2 * M - gap * (n - 1)) / n
-        pos = {}
-        for i, it in enumerate(items):
-            x = M + i * (w + gap)
-            pos[it["id"]] = (x, w)
-            title = (it.get("system") or {}).get("sysname") or it.get("code") or it["id"].upper()
-            sub = ((it.get("system") or {}).get("model") or "") + (f" · {it.get('host') or it.get('ip')}")
-            parts.append(f'<rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="{box_h}" rx="10" class="box {kind}"/>')
-            parts.append(f'<text x="{x + 14:.0f}" y="{y + 26}" class="t1">{_esc(title)}</text>')
-            parts.append(f'<text x="{x + 14:.0f}" y="{y + 44}" class="t2">{_esc(sub)}</text>')
-        return pos
-
-    sw_pos = boxes(switches, sw_y, "sw") if switches else {}
-    bay_pos = boxes(bays, bay_y, "bay")
-
-    # pins : ports reliés, répartis sur le bord bas (switch) / haut (baie)
-    def pins(pos, key, y, edge):
-        by_owner = {}
-        for l in links:
-            by_owner.setdefault(l[key], []).append(l)
-        coords = {}
-        for owner, ls in by_owner.items():
-            if owner not in pos:
-                continue
-            x0, w = pos[owner]
-            names = sorted({l["switch_port" if key == "switch" else "bay_port"] for l in ls})
-            for i, nm in enumerate(names):
-                px = x0 + w * (i + 1) / (len(names) + 1)
-                coords[(owner, nm)] = px
-                py = y + (box_h if edge == "bottom" else 0)
-                parts.append(f'<circle cx="{px:.1f}" cy="{py}" r="3.5" class="pin"/>')
-                label = nm.split("/", 1)[-1] if key == "switch" else nm.replace("CTE0.", "")
-                ty = py - 8 if edge == "bottom" else py + 14
-                anchor = "end" if edge == "bottom" else "start"
-                parts.append(f'<text x="{px:.1f}" y="{ty}" class="pl" text-anchor="{anchor}" '
-                             f'transform="rotate(-60 {px:.1f} {ty})">{_esc(label)}</text>')
-        return coords
-
-    sw_pins = pins(sw_pos, "switch", sw_y, "bottom")
-    bay_pins = pins(bay_pos, "bay", bay_y, "top")
-    for l in links:
-        a, b = sw_pins.get((l["switch"], l["switch_port"])), bay_pins.get((l["bay"], l["bay_port"]))
-        if a is None or b is None:
-            continue
-        y1, y2 = sw_y + box_h, bay_y
-        color = ROLE_COLOR.get(l["role"], ROLE_COLOR[None])
-        parts.insert(0, f'<path d="M{a:.1f},{y1} C{a:.1f},{(y1 + y2) / 2} {b:.1f},{(y1 + y2) / 2} {b:.1f},{y2}" '
-                        f'stroke="{color}" class="link"/>')
-
-    by_id = {s["id"]: s for s in switches}
-    for first, second in SWITCH_PAIRS:
-        a, b = by_id.get(first), by_id.get(second)
-        if not (a and b and a.get("mlag", {}).get("peer_link_ports") and b.get("mlag", {}).get("peer_link_ports")):
-            continue
-        (x1, w1), (x2, _) = sw_pos[first], sw_pos[second]
-        ym = sw_y + box_h / 2 + 18
-        hb = a["mlag"].get("heartbeat")
-        parts.append(f'<line x1="{x1 + w1:.0f}" y1="{ym}" x2="{x2:.0f}" y2="{ym}" class="peer"/>')
-        parts.append(f'<text x="{(x1 + w1 + x2) / 2:.0f}" y="{ym - 8}" class="t2" text-anchor="middle">peer-link'
-                     f'{" · " + _esc(hb) if hb else ""}</text>')
-    if "sw2" in sw_pos and "sw3" in sw_pos:
-        (x1, w1), (x2, _) = sw_pos["sw2"], sw_pos["sw3"]
-        il = report["project"].get("interlink") or ""
-        ym = sw_y + 22
-        parts.append(f'<line x1="{x1 + w1:.0f}" y1="{ym}" x2="{x2:.0f}" y2="{ym}" class="inter"/>')
-        parts.append(f'<text x="{(x1 + w1 + x2) / 2:.0f}" y="{ym - 8}" class="t2" text-anchor="middle">inter-salles</text>')
-        if il:
-            parts.append(f'<text x="{(x1 + w1 + x2) / 2:.0f}" y="{ym + 16}" class="pl" text-anchor="middle">{_esc(il)}</text>')
-    if len(bays) == 2 and report["project"]["replication"] != "none":
-        (x1, w1), (x2, _) = bay_pos[bays[0]["id"]], bay_pos[bays[1]["id"]]
-        ym = bay_y + box_h / 2 + 22
-        label = "HyperMetro" if report["project"]["replication"] == "hypermetro" else "HyperReplication"
-        parts.append(f'<line x1="{x1 + w1:.0f}" y1="{ym}" x2="{x2:.0f}" y2="{ym}" class="rep"/>')
-        parts.append(f'<text x="{(x1 + w1 + x2) / 2:.0f}" y="{ym - 8}" class="t2" text-anchor="middle">{label}</text>')
-        q = report["project"].get("quorum_ip")
-        if q:
-            qx, qy = (x1 + w1 + x2) / 2, bay_y + box_h + 50
-            parts.append(f'<line x1="{x1 + w1 - 20:.0f}" y1="{bay_y + box_h}" x2="{qx - 50:.0f}" y2="{qy}" class="rep"/>')
-            parts.append(f'<line x1="{x2 + 20:.0f}" y1="{bay_y + box_h}" x2="{qx + 50:.0f}" y2="{qy}" class="rep"/>')
-            parts.append(f'<rect x="{qx - 80:.0f}" y="{qy - 2}" width="160" height="30" rx="6" class="box q"/>')
-            parts.append(f'<text x="{qx:.0f}" y="{qy + 18}" class="t2" text-anchor="middle">Quorum {_esc(q)}</text>')
-            H = max(H, qy + 50)
-    for b in bays:
-        if b["id"] in bay_pos:
-            x, w = bay_pos[b["id"]]
-            mg = b.get("mgmt") or {}
-            txt = " / ".join(f"{c} {v['ip']}" for c, v in mg.items() if v.get("ip"))
-            parts.append(f'<text x="{x + 14:.0f}" y="{bay_y + 62}" class="t2">mgmt {_esc(txt or "?")}</text>')
-            fcp = b.get("fc_ports") or []
-            if fcp:
-                parts.append(f'<text x="{x + 14:.0f}" y="{bay_y + 80}" class="t2">FC {sum(f["up"] for f in fcp)}/{len(fcp)} '
-                             f'port(s) up</text>')
-    # Fabric SAN : non lue (zoning client), reliée aux baies qui ont des ports FC up.
-    fc_bays = [b for b in bays if b["id"] in bay_pos and any(f["up"] for f in b.get("fc_ports") or [])]
-    if fc_bays:
-        fy = bay_y + box_h + (110 if report["project"].get("quorum_ip") and len(bays) == 2 else 50)
-        fx = W / 2
-        for b in fc_bays:
-            x, w = bay_pos[b["id"]]
-            ups = [f["location"].replace("CTE0.", "") for f in b["fc_ports"] if f["up"]]
-            bx = x + w / 2
-            parts.insert(0, f'<line x1="{bx:.0f}" y1="{bay_y + box_h}" x2="{fx:.0f}" y2="{fy}" class="fc"/>')
-            parts.append(f'<text x="{bx + 6:.0f}" y="{bay_y + box_h + 16}" class="pl">{_esc(", ".join(ups))}</text>')
-        parts.append(f'<rect x="{fx - 110:.0f}" y="{fy}" width="220" height="30" rx="6" class="box fab"/>')
-        parts.append(f'<text x="{fx:.0f}" y="{fy + 20}" class="t2" text-anchor="middle">Fabric SAN FC (client)</text>')
-        H = max(H, fy + 70)
-    legend = [r for r in ("iscsi", "nfs", "cifs", "replication") if any(l["role"] == r for l in links)]
-    if fc_bays:
-        legend.append("fc")
-    for i, r in enumerate(legend):
-        lx = M + i * 130
-        parts.append(f'<line x1="{lx}" y1="{H - 20}" x2="{lx + 24}" y2="{H - 20}" stroke="{ROLE_COLOR[r]}" class="link"/>')
-        parts.append(f'<text x="{lx + 30}" y="{H - 16}" class="t2">{ROLE_LABEL[r]}</text>')
-    style = ("<style>.box{fill:#fff;stroke:#c9ced6;stroke-width:1.2}.box.sw{fill:#f4f7fb}.box.q{fill:#fbf7f0}"
-             ".t1{font:600 15px system-ui,sans-serif;fill:#111}.t2{font:12px system-ui,sans-serif;fill:#555}"
-             ".pl{font:10px ui-monospace,monospace;fill:#444}.pin{fill:#333}.link{fill:none;stroke-width:2;opacity:.85}"
-             ".fc{stroke:#b23a48;stroke-width:2}.box.fab{fill:#fbf0f2}"
-             ".peer{stroke:#333;stroke-width:3}.inter{stroke:#333;stroke-width:3;stroke-dasharray:2 4}.rep{stroke:#e07b16;stroke-width:2;stroke-dasharray:6 5}</style>")
-    return f'<svg viewBox="0 0 {W} {H:.0f}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schéma des connexions">{style}{"".join(parts)}</svg>'
+    for title, switches, bays in _rooms(report):
+        if title:
+            parts.append(f"<h3 class='room'>{_esc(title)}</h3>")
+        for sw in switches:
+            sysi = sw.get("system") or {}
+            name = sysi.get("sysname") or sw["id"].upper()
+            parts.append(f"<div class='hw-item'><div class='hw-title'><b>{_esc(name)}</b> <span class='muted'>"
+                         f"{_esc(sysi.get('model') or 'switch')} · {_esc(sw['host'])} · façade</span></div>"
+                         + (f"<div class='hw' data-hw='switch:{_esc(sw['id'])}'></div>" if sw.get("inventory") else
+                            "<p class='muted'>Vue non disponible (switch non lu).</p>") + "</div>")
+        for b in bays:
+            sysi = b.get("system") or {}
+            parts.append(f"<div class='hw-item'><div class='hw-title'><b>{_esc(b['code'])}</b> <span class='muted'>"
+                         f"{_esc(sysi.get('model') or 'baie')} · {_esc(b['ip'])} · vue arrière</span></div>"
+                         + (f"<div class='hw' data-hw='bay:{_esc(b['id'])}'></div>" if b.get("chassis") else
+                            "<p class='muted'>Vue non disponible (baie non lue).</p>") + "</div>")
+    liaisons = _liaisons(report)
+    if liaisons:
+        parts.append("<h3>Liaisons</h3>" + _kv(liaisons))
+    if bundle is None:
+        parts.insert(0, "<div class='warn'>Vues matérielles absentes : le bundle <code>frontend/dist/report/report-views.js</code> "
+                        "est introuvable (lancer <code>npm run build</code> dans frontend/).</div>")
+    else:
+        data = json.dumps(hardware_data(report), ensure_ascii=False).replace("</", "<\\/")
+        parts.append(f"<script type='application/json' id='hw-data'>{data}</script><script>{bundle}</script>")
+    return "".join(parts)
 
 
 # ----------------------------------------------------------------------
@@ -389,10 +357,11 @@ def render(report):
                               "stopped": "arrêté"}.get(dep.get("status"), "hors déroulé guidé"))),
     ]) + "</section>")
 
-    s.append("<section><h2>Schéma des connexions</h2>"
-             + ("<p class='muted'>Câblage constaté par la table d'adresses MAC des switchs.</p>" if report["switches"] else
-                "<p class='muted'>Vue logique : réseau de stockage hors périmètre du portail.</p>")
-             + f"<div class='diagram'>{diagram(report)}</div></section>")
+    s.append("<section><h2>Vue matérielle</h2>"
+             + ("<p class='muted'>État lu sur les équipements. Liseré coloré d'un port switch : rôle du port Dorado câblé dessus "
+                "(corrélé par la table d'adresses MAC) ; « PL » = peer-link M-LAG.</p>" if report["switches"] else
+                "<p class='muted'>État lu sur les baies ; réseau de stockage hors périmètre du portail.</p>")
+             + hardware_section(report) + "</section>")
     if report["switches"]:
         s.append("<section><h2>Câblage</h2>" + _table(
             ["Switch", "Port switch", "Baie", "Port baie", "Rôle", "IP"],
@@ -503,7 +472,10 @@ def render(report):
     dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0}dt{color:var(--muted)}dd{margin:0}
     .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
     th{color:var(--muted);font-weight:600;background:#fafbfc}code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
-    .diagram{overflow-x:auto}.diagram svg{width:100%;min-width:760px;height:auto}
+    .hw-item{margin:14px 0 18px}.hw-title{margin-bottom:6px}.hw{overflow-x:auto}.hw svg{display:block;width:100%;min-width:760px;height:auto}
+    h3.room{margin-top:22px;padding-top:12px;border-top:1px solid var(--line)}h3.room:first-of-type{margin-top:4px;padding-top:0;border:0}
+    .hw-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-size:12px;color:var(--muted)}
+    .hw-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
     .warn{background:#fff8e6;border:1px solid #f1d38a;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px}.warn ul{margin:4px 0 0 18px;padding:0}
     .sig{display:grid;grid-template-columns:1fr 1fr;gap:24px}.sig div{border:1px dashed var(--line);border-radius:8px;padding:14px;min-height:110px;font-weight:600}
     .sig span{font-weight:400;color:var(--muted);font-size:12px}
